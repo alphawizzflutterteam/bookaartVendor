@@ -207,7 +207,11 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen> {
               ),
               const Divider(height: 1, color: Color(0xFFEEEEEE)),
               Expanded(
-                child: ListView(
+                child: RefreshIndicator(
+                  color: _orange,
+                  onRefresh: () => profile.getSellerInfo(),
+                  child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.zero,
                   children: [
                     _buildMenuItem(
@@ -247,7 +251,7 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen> {
                     ),
                     _buildMenuItem(
                       icon: Icons.lock_outline,
-                      title: getTranslated('password', context) ?? 'Password',
+                      title: getTranslated('change_password', context) ?? 'Change Password',
                       onTap: () => _openScreen(const ChangePasswordScreen()),
                     ),
                     _buildMenuItem(
@@ -282,6 +286,7 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen> {
                       height: 30,
                     )
                   ],
+                ),
                 ),
               ),
             ],

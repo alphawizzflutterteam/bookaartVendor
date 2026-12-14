@@ -296,12 +296,6 @@ class _RegistrationPhoneScreenState extends State<RegistrationPhoneScreen> {
                     color: Color(0xFF1A1A1A),
                   ),
                 ),
-                SizedBox(width: 4),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color: Color(0xFF9E9E9E),
-                ),
               ],
             ),
           ),

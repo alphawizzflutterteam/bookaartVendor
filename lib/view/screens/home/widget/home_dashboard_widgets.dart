@@ -11,6 +11,7 @@ import 'package:sixvalley_vendor_app/provider/splash_provider.dart';
 import 'package:sixvalley_vendor_app/view/screens/chat/inbox_screen.dart';
 import 'package:sixvalley_vendor_app/view/screens/menu/menu_screen.dart';
 import 'package:sixvalley_vendor_app/view/screens/notification/notification_screen.dart';
+import 'package:sixvalley_vendor_app/view/screens/order/order_screen.dart';
 import 'package:sixvalley_vendor_app/view/screens/profile/referral_code_screen.dart';
 
 class HomeHeaderWidget extends StatelessWidget {
@@ -159,7 +160,27 @@ class HomeHeaderWidget extends StatelessWidget {
 }
 
 class HomeStatsGridWidget extends StatelessWidget {
-  const HomeStatsGridWidget({Key? key}) : super(key: key);
+  /// Switches the dashboard to the Bookings tab. When null, the bookings
+  /// list is pushed as a new screen instead.
+  final Function? onOpenBookings;
+  const HomeStatsGridWidget({Key? key, this.onOpenBookings}) : super(key: key);
+
+  /// Opens the bookings list filtered by [tabIndex] (same indexes as the
+  /// Bookings screen tabs: 0 all, 1 pending, 7 confirmed, 3 completed).
+  void _openBookings(BuildContext context, int tabIndex) {
+    Provider.of<OrderProvider>(context, listen: false)
+        .setIndex(context, tabIndex);
+    if (onOpenBookings != null) {
+      onOpenBookings!();
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const OrderScreen(isBacButtonExist: true),
+        ),
+      );
+    }
+  }
 
   int _totalBookings(Counts? counts) {
     if (counts == null) return 0;
@@ -190,21 +211,25 @@ class HomeStatsGridWidget extends StatelessWidget {
             'value': counts != null
                 ? _totalBookings(counts)
                 : pending + confirmed + completed,
+            'tab': 0,
           },
           {
             'label':
                 (getTranslated('pending', context) ?? 'PENDING').toUpperCase(),
             'value': pending,
+            'tab': 1,
           },
           {
             'label': (getTranslated('confirmed', context) ?? 'CONFIRMED')
                 .toUpperCase(),
             'value': confirmed,
+            'tab': 7,
           },
           {
             'label': (getTranslated('completed', context) ?? 'COMPLETED')
                 .toUpperCase(),
             'value': completed,
+            'tab': 3,
           },
         ];
 
@@ -224,6 +249,8 @@ class HomeStatsGridWidget extends StatelessWidget {
               return _StatCard(
                 label: stats[index]['label'] as String,
                 value: stats[index]['value'] as int,
+                onTap: () =>
+                    _openBookings(context, stats[index]['tab'] as int),
               );
             },
           ),
@@ -236,12 +263,16 @@ class HomeStatsGridWidget extends StatelessWidget {
 class _StatCard extends StatelessWidget {
   final String label;
   final int value;
+  final VoidCallback? onTap;
 
-  const _StatCard({required this.label, required this.value});
+  const _StatCard({required this.label, required this.value, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -299,6 +330,7 @@ class _StatCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }

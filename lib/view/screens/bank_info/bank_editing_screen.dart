@@ -65,29 +65,17 @@ class BankEditingScreenState extends State<BankEditingScreen> {
                 .bankInfo!
                 .accountNo ==
             _accountController!.text) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(getTranslated('change_something', context)!),
-          backgroundColor: ColorResources.red));
+      showCustomSnackBar(getTranslated('change_something', context)!, context, isError: true);
     } else if (bankName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(getTranslated('enter_bank_name', context)!),
-          backgroundColor: ColorResources.red));
+      showCustomSnackBar(getTranslated('enter_bank_name', context)!, context, isError: true);
     } else if (branchName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(getTranslated('enter_branch_name', context)!),
-          backgroundColor: ColorResources.red));
+      showCustomSnackBar(getTranslated('enter_branch_name', context)!, context, isError: true);
     } else if (holderName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(getTranslated('enter_holder_name', context)!),
-          backgroundColor: ColorResources.red));
+      showCustomSnackBar(getTranslated('enter_holder_name', context)!, context, isError: true);
     } else if (account.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(getTranslated('enter_account_no', context)!),
-          backgroundColor: ColorResources.red));
+      showCustomSnackBar(getTranslated('enter_account_no', context)!, context, isError: true);
     } else if (ifsc.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(getTranslated('enter_ifsc_no', context)!),
-          backgroundColor: ColorResources.red));
+      showCustomSnackBar(getTranslated('enter_ifsc_no', context)!, context, isError: true);
     } else {
       SellerModel updateUserInfoModel =
           Provider.of<BankInfoProvider>(context, listen: false).bankInfo!;

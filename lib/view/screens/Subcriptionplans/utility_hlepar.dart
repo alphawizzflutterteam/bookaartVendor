@@ -11,7 +11,7 @@ class UtilityHlepar {
     Fluttertoast.showToast(
       msg: msg.toString(),
       toastLength: Toast.LENGTH_SHORT,
-      gravity: ToastGravity.BOTTOM,
+      gravity: ToastGravity.TOP,
       timeInSecForIosWeb: 1,
       // backgroundColor: Colors.red,
       // textColor: Colors.white,

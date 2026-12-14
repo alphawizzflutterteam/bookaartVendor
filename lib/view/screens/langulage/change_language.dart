@@ -63,47 +63,75 @@ class _ChooseLanguageScreenState extends State<ChooseLanguageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool showBack = !widget.fromOnboarding && Navigator.canPop(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFFAFAFA),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Column(
             children: [
-              const SizedBox(height: 32),
-              Image.asset(
-                Images.bookaartIconOrange,
-                height: 72,
-                width: 72,
+              SizedBox(
+                height: 48,
+                child: showBack
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.arrow_back,
+                              color: Color(0xFF1A1A1A)),
+                        ),
+                      )
+                    : null,
               ),
-              const SizedBox(height: 8),
-              Text(
+              Container(
+                width: 96,
+                height: 96,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _orange.withValues(alpha: 0.10),
+                  shape: BoxShape.circle,
+                ),
+                child: Image.asset(Images.bookaartIconOrange),
+              ),
+              const SizedBox(height: 10),
+              const Text(
                 'Bookaart',
                 style: TextStyle(
                   color: _orange,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
                 ),
               ),
-              const SizedBox(height: 40),
-              Text(
-                getTranslated('choose_the_language', context) ??
-                    'Choose the language',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: _orange,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
+              const SizedBox(height: 28),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.translate_rounded, color: _orange, size: 24),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      getTranslated('choose_the_language', context) ??
+                          'Choose the language',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFF1A1A1A),
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 getTranslated('language_subtitle', context) ??
                     'Select your preferred language below. This helps us serve you better.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Color(0xFF4A4A4A),
+                  color: Color(0xFF6B6B6B),
                   fontSize: 14,
                   height: 1.45,
                 ),
@@ -113,6 +141,7 @@ class _ChooseLanguageScreenState extends State<ChooseLanguageScreen> {
                 child: Consumer<LocalizationProvider>(
                   builder: (context, localization, _) {
                     return ListView.separated(
+                      padding: const EdgeInsets.only(bottom: 8),
                       itemCount: localization.languages.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 14),
                       itemBuilder: (context, index) {
@@ -141,7 +170,9 @@ class _ChooseLanguageScreenState extends State<ChooseLanguageScreen> {
                     ),
                   ),
                   child: Text(
-                    getTranslated('next', context) ?? 'Next',
+                    widget.fromOnboarding
+                        ? (getTranslated('next', context) ?? 'Next')
+                        : (getTranslated('save', context) ?? 'Save'),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 17,

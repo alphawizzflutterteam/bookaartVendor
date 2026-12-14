@@ -40,32 +40,18 @@ class ResetPasswordWidgetState extends State<ResetPasswordWidget> {
     String confirmPassword = _confirmPasswordController!.text.trim();
 
     if (password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(getTranslated('PASSWORD_MUST_BE_REQUIRED', context)!),
-        backgroundColor: Colors.red,
-      ));
+      showCustomSnackBar(getTranslated('PASSWORD_MUST_BE_REQUIRED', context)!, context, isError: true);
     } else if (confirmPassword.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content:
-            Text(getTranslated('CONFIRM_PASSWORD_MUST_BE_REQUIRED', context)!),
-        backgroundColor: Colors.red,
-      ));
+      showCustomSnackBar(getTranslated('CONFIRM_PASSWORD_MUST_BE_REQUIRED', context)!, context, isError: true);
     } else if (password != confirmPassword) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(getTranslated('PASSWORD_DID_NOT_MATCH', context)!),
-        backgroundColor: Colors.red,
-      ));
+      showCustomSnackBar(getTranslated('PASSWORD_DID_NOT_MATCH', context)!, context, isError: true);
     } else {
       Provider.of<AuthProvider>(context, listen: false)
           .resetPassword(
               widget.mobileNumber, widget.otp, password, confirmPassword)
           .then((value) {
         if (value.isSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content:
-                Text(getTranslated('password_reset_successfully', context)!),
-            backgroundColor: Colors.green,
-          ));
+          showCustomSnackBar(getTranslated('password_reset_successfully', context)!, context, isError: false);
           Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(builder: (_) => const AuthScreen()),

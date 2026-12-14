@@ -84,33 +84,29 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final phone = profileProvider.userInfoModel?.phone;
 
-    if (phone == null || phone.isEmpty) {
-      showCustomSnackBar('Unable to verify account', context);
-      return;
-    }
-
-    final verifyResponse = await authProvider.verifyLoginPassword(
-      mobile: phone,
-      password: currentPassword,
+    // The server verifies the current password, validates the new one and
+    // saves it hashed (POST /api/v3/seller/change-password).
+    final response = await profileProvider.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
     );
 
     if (!mounted) return;
 
-    if (!verifyResponse) {
-      showCustomSnackBar('Current password is incorrect', context);
-      return;
-    }
-
-    final response = await profileProvider.changePassword(newPassword);
-
-    if (!mounted) return;
-
     if (response.isSuccess) {
-      if (authProvider.isActiveRememberMe) {
+      // The server issues a fresh token (other sessions are signed out);
+      // keep this session logged in with it.
+      final newToken = profileProvider.changedPasswordToken;
+      if (newToken != null && newToken.isNotEmpty) {
+        await authProvider.authRepo!.saveUserToken(newToken);
+      }
+      if (!mounted) return;
+      if (authProvider.isActiveRememberMe && phone != null && phone.isNotEmpty) {
         authProvider.saveUserNumberAndPassword(phone, newPassword);
       }
       showCustomSnackBar(
-        getTranslated('updated_successfully', context) ??
+        getTranslated('password_changed_successfully', context) ??
             'Password changed successfully',
         context,
         isError: false,
@@ -137,7 +133,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           icon: const Icon(Icons.arrow_back, color: Color(0xFF1A1A1A)),
         ),
         title: Text(
-          getTranslated('password', context) ?? 'Password',
+          getTranslated('change_password', context) ?? 'Change Password',
           style: const TextStyle(
             color: Color(0xFF1A1A1A),
             fontSize: 18,
@@ -207,8 +203,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton(
-                      onPressed:
-                          profile.isLoading ? null : _handleChangePassword,
+                      onPressed: profile.isChangingPassword
+                          ? null
+                          : _handleChangePassword,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _purple,
                         disabledBackgroundColor: _purple.withOpacity(0.6),
@@ -217,7 +214,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      child: profile.isLoading
+                      child: profile.isChangingPassword
                           ? const SizedBox(
                               height: 22,
                               width: 22,

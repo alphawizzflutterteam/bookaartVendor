@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:sixvalley_vendor_app/data/model/body/seller_body.dart';
 import 'package:sixvalley_vendor_app/data/model/response/base/api_response.dart';
+import 'package:sixvalley_vendor_app/data/model/response/base/error_response.dart';
 import 'package:sixvalley_vendor_app/data/model/response/response_model.dart';
 import 'package:sixvalley_vendor_app/data/model/response/referral_history_model.dart';
 import 'package:sixvalley_vendor_app/data/model/response/seller_info.dart';
@@ -38,6 +39,10 @@ class ProfileProvider with ChangeNotifier {
   bool get isDeleting => _isDeleting;
   bool _isLoading = false;
   bool get isLoading => _isLoading;
+  // True only while a profile update request is in progress (not while
+  // seller-info is being fetched), so the Update button doesn't spin on open.
+  bool _isUpdatingProfile = false;
+  bool get isUpdatingProfile => _isUpdatingProfile;
   bool _isReferralHistoryLoading = false;
   bool get isReferralHistoryLoading => _isReferralHistoryLoading;
   ReferralHistoryModel? _referralHistory;
@@ -187,6 +192,7 @@ class ProfileProvider with ChangeNotifier {
     String website = '',
   }) async {
     _isLoading = true;
+    _isUpdatingProfile = true;
     notifyListeners();
     print("deeeeeeeeedddddd $multipleFiles");
     ResponseModel responseModel;
@@ -206,6 +212,7 @@ class ProfileProvider with ChangeNotifier {
       website: website,
     );
     _isLoading = false;
+    _isUpdatingProfile = false;
     if (response.statusCode == 200) {
       String message = 'Success';
       _userInfoModel = updateUserModel;
@@ -224,27 +231,54 @@ class ProfileProvider with ChangeNotifier {
     return responseModel;
   }
 
-  Future<ResponseModel> changePassword(String newPassword) async {
-    if (_userInfoModel == null) {
-      return ResponseModel(false, 'User info not loaded');
-    }
+  bool _isChangingPassword = false;
+  bool get isChangingPassword => _isChangingPassword;
 
-    _isLoading = true;
+  /// New auth token issued by the server after a successful password change
+  /// (the server signs out other sessions by rotating the token).
+  String? _changedPasswordToken;
+  String? get changedPasswordToken => _changedPasswordToken;
+
+  Future<ResponseModel> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    _isChangingPassword = true;
+    _changedPasswordToken = null;
     notifyListeners();
 
-    final apiResponse =
-        await profileRepo!.changePassword(newPassword, _userInfoModel!);
+    final apiResponse = await profileRepo!.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+    );
 
-    _isLoading = false;
+    _isChangingPassword = false;
     ResponseModel responseModel;
     if (apiResponse.response != null &&
         apiResponse.response!.statusCode == 200) {
-      responseModel = ResponseModel(true, 'Success');
-    } else {
+      final data = apiResponse.response!.data;
+      if (data is Map && data['token'] != null) {
+        _changedPasswordToken = data['token'].toString();
+      }
       responseModel = ResponseModel(
-        false,
-        apiResponse.error?.toString() ?? 'Failed to change password',
-      );
+          true,
+          (data is Map && data['message'] != null)
+              ? data['message'].toString()
+              : 'Password changed successfully');
+    } else {
+      String errorMessage = 'Failed to change password';
+      final error = apiResponse.error;
+      if (error is String && error.isNotEmpty) {
+        errorMessage = error;
+      } else if (error is ErrorResponse &&
+          error.errors != null &&
+          error.errors!.isNotEmpty &&
+          error.errors!.first.message != null) {
+        errorMessage = error.errors!.first.message!;
+      }
+      responseModel = ResponseModel(false, errorMessage);
     }
     notifyListeners();
     return responseModel;
@@ -292,8 +326,15 @@ class ProfileProvider with ChangeNotifier {
         apiResponse.response!.statusCode == 200) {
       Navigator.pop(Get.context!);
       await getSellerInfo();
-      await Provider.of<TransactionProvider>(Get.context!, listen: false)
-          .getTransactionList(Get.context!, 'all', '', '');
+      // Refresh the withdraw history keeping the selected status filter.
+      final transactionProvider =
+          Provider.of<TransactionProvider>(Get.context!, listen: false);
+      await transactionProvider.getTransactionList(
+          Get.context!,
+          transactionProvider
+              .statusForIndex(transactionProvider.transactionTypeIndex),
+          '',
+          '');
       _isLoading = false;
       showCustomSnackBar(
           getTranslated('withdraw_request_sent_successfully', Get.context!),

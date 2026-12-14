@@ -888,5 +888,6 @@
   "duplicate_or_overlapping_time_slot": "एक ही तारीख पर समान या ओवरलैपिंग समय स्लॉट नहीं जोड़ सकते",
   "view": "देखें",
   "service_details": "सेवा विवरण",
-  "no_description": "कोई विवरण उपलब्ध नहीं"
+  "no_description": "कोई विवरण उपलब्ध नहीं",
+  "password_changed_successfully": "पासवर्ड सफलतापूर्वक बदल दिया गया"
 }

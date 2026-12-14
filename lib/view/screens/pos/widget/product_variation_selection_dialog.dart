@@ -350,7 +350,7 @@ class QuantityButton extends StatelessWidget {
             Fluttertoast.showToast(
                 msg: '${getTranslated('minimum_quantity_is', context)}$minimumOrderQuantity',
                 toastLength: Toast.LENGTH_SHORT,
-                gravity: ToastGravity.BOTTOM,
+                gravity: ToastGravity.TOP,
                 timeInSecForIosWeb: 1,
                 backgroundColor: Colors.red,
                 textColor: Colors.white,

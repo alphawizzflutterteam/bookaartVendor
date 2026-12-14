@@ -57,10 +57,9 @@ class DashboardScreenState extends State<DashboardScreen> {
           .getBookingList(context, 1, 'all', '', '');
     });
 
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      debugPrint("onMessageOpenedApp: ${message.data}");
-      LocalNotificationService.openFromRemoteMessage(message);
-    });
+    // Push taps (onMessageOpenedApp) are routed once, globally, by
+    // LocalNotificationService.initialize(); listening here too opened the
+    // target screen twice.
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       LocalNotificationService.consumePendingPayload();

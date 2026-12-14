@@ -104,11 +104,11 @@ class WalletAddCard extends StatelessWidget {
                         double balance =
                             seller.userInfoModel?.earning_wallet ?? 0.0;
                         if (seller.userInfoModel!.earning_wallet == null) {
-                          Fluttertoast.showToast(
+                          Fluttertoast.showToast(gravity: ToastGravity.TOP,
                               msg: "Please maintain amount grater than 500");
                           return;
                         } else if (balance < 500) {
-                          Fluttertoast.showToast(
+                          Fluttertoast.showToast(gravity: ToastGravity.TOP,
                               msg: "Please maintain amount grater than 500");
                           return;
                         }

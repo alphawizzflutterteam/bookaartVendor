@@ -92,7 +92,18 @@ class _ProfileScreenViewState extends State<ProfileScreenView> {
           final sellerProvider = Provider.of<SellerProvider>(context);
           final services = sellerProvider.manageServiceList ?? [];
 
-          return SingleChildScrollView(
+          return RefreshIndicator(
+            color: _purple,
+            onRefresh: () async {
+              final seller =
+                  Provider.of<SellerProvider>(context, listen: false);
+              await Future.wait([
+                profile.getSellerInfo(),
+                seller.getService(),
+              ]);
+            },
+            child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,6 +147,7 @@ class _ProfileScreenViewState extends State<ProfileScreenView> {
                 _worksSection(user),
                 const SizedBox(height: 20),
               ],
+            ),
             ),
           );
         },

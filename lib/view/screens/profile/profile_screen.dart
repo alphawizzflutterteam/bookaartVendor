@@ -5,6 +5,7 @@ import 'package:dotted_border/dotted_border.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:sixvalley_vendor_app/view/screens/auth/widgets/registration_form_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -115,22 +116,7 @@ class ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _showSelectionDialog() async {
-    final ImageSource? source = await showDialog<ImageSource>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Select image source'),
-        actions: [
-          TextButton(
-            child: const Text('Camera'),
-            onPressed: () => Navigator.pop(ctx, ImageSource.camera),
-          ),
-          TextButton(
-            child: const Text('Gallery'),
-            onPressed: () => Navigator.pop(ctx, ImageSource.gallery),
-          ),
-        ],
-      ),
-    );
+    final ImageSource? source = await showRegistrationImageSourceSheet(context);
     if (source != null) {
       _choose(source);
     }
@@ -351,15 +337,12 @@ class ProfileScreenState extends State<ProfileScreen> {
         .then((response) {
       if (response.isSuccess) {
         Provider.of<ProfileProvider>(context, listen: false).getSellerInfo();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(getTranslated('updated_successfully', context)!),
-            backgroundColor: Colors.green));
+        showCustomSnackBar(getTranslated('updated_successfully', context)!, context, isError: false);
         if (mounted) {
           Navigator.pop(context);
         }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(response.message!), backgroundColor: Colors.red));
+        showCustomSnackBar(response.message!, context, isError: true);
       }
     });
   }
@@ -729,9 +712,7 @@ class ProfileScreenState extends State<ProfileScreen> {
     final toMin = to.hour * 60 + to.minute;
 
     if (toMin <= fromMin) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("To time must be after From time")),
-      );
+      showCustomSnackBar("To time must be after From time", context, isError: true);
       return;
     }
 
@@ -1830,7 +1811,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           width: double.infinity,
           height: 52,
           child: ElevatedButton(
-            onPressed: profile.isLoading ? null : _updateUserAccount,
+            onPressed: profile.isUpdatingProfile ? null : _updateUserAccount,
             style: ElevatedButton.styleFrom(
               backgroundColor: _purple,
               disabledBackgroundColor: _purple.withValues(alpha: 0.6),
@@ -1839,7 +1820,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
-            child: profile.isLoading
+            child: profile.isUpdatingProfile
                 ? const SizedBox(
                     height: 22,
                     width: 22,

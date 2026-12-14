@@ -896,5 +896,6 @@
   "duplicate_or_overlapping_time_slot": "Cannot add same or overlapping time slots on the same date",
   "view": "VIEW",
   "service_details": "Service Details",
-  "no_description": "No description available"
+  "no_description": "No description available",
+  "password_changed_successfully": "Password changed successfully"
 }

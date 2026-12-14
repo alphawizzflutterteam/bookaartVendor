@@ -29,6 +29,7 @@ class AppConstants {
   static const String sellerUri = '/api/v3/seller/seller-info';
   static const String referralHistoryUri = '/api/v3/seller/referral/history';
   static const String sellerAndBankUpdate = '/api/v3/seller/seller-update';
+  static const String changePasswordUri = '/api/v3/seller/change-password';
   static const String shopUri = '/api/v3/seller/shop-info';
   static const String shopUpdate = '/api/v3/seller/shop-update';
   static const String cartUri = '/api/v3/seller/messages/list/';

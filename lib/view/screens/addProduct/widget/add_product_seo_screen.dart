@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:autocomplete_textfield/autocomplete_textfield.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
+import 'package:sixvalley_vendor_app/view/screens/auth/widgets/registration_form_widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:sixvalley_vendor_app/data/model/response/add_product_model.dart';
@@ -1402,22 +1403,7 @@ class AddProductSeoScreenState extends State<AddProductSeoScreen> {
     int? index,
   ) async {
     var provider = Provider.of<SellerProvider>(context, listen: false);
-    final ImageSource? source = await showDialog<ImageSource>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Select image source'),
-        actions: [
-          TextButton(
-            child: const Text('Camera'),
-            onPressed: () => Navigator.pop(ctx, ImageSource.camera),
-          ),
-          TextButton(
-            child: const Text('Gallery'),
-            onPressed: () => Navigator.pop(ctx, ImageSource.gallery),
-          ),
-        ],
-      ),
-    );
+    final ImageSource? source = await showRegistrationImageSourceSheet(context);
     if (source != null)
       provider.pickImage(isLogo, isMeta, isRemove, index, source: source);
   }

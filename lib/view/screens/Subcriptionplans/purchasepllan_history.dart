@@ -194,26 +194,35 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>
                   ),
                 ),
                 Expanded(
-                  child: TabBarView(
+                  child: RefreshIndicator(
+                    color: _purple,
+                    // Tab pages sit under the horizontal TabBarView (depth 1).
+                    notificationPredicate: (notification) =>
+                        notification.depth == 1,
+                    onRefresh: () async {
+                      await getPlanHistory();
+                    },
+                    child: TabBarView(
                     controller: _tabController,
                     children: [
                       planHistoryModel?.data != null
                           ? _buildActivePlanTab()
-                          : Center(
+                          : _scrollableEmpty(Center(
                               child: Text(
                                 getTranslated('no_active_plan', context) ??
                                     'No active plan',
                               ),
-                            ),
+                            )),
                       planHistoryModel?.data?.planHistory != null
                           ? _buildHistoryTab()
-                          : Center(
+                          : _scrollableEmpty(Center(
                               child: Text(
                                 getTranslated('no_history_found', context) ??
                                     'No history',
                               ),
-                            ),
+                            )),
                     ],
+                  ),
                   ),
                 ),
               ],
@@ -271,6 +280,16 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>
     );
   }
 
+  /// Lets empty states be pulled to refresh.
+  Widget _scrollableEmpty(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(height: constraints.maxHeight, child: child),
+      ),
+    );
+  }
+
   getPlanHistory() async {
     try {
       var userId = await MyToken.getUserID();
@@ -312,6 +331,7 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>
     final finalPrice = (originalPrice - discountAmount).clamp(0, originalPrice);
 
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -581,7 +601,7 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>
 
   Widget _buildHistoryTab() {
     return planHistoryModel?.data?.planHistory?.isEmpty ?? true
-        ? Center(
+        ? _scrollableEmpty(Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -597,8 +617,9 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>
           ),
         ],
       ),
-    )
+    ))
         : ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       itemCount: planHistoryModel?.data?.planHistory?.length ?? 0,
       itemBuilder: (context, index) {

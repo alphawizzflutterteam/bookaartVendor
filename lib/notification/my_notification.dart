@@ -10,6 +10,10 @@ import 'package:sixvalley_vendor_app/helper/navigator_service.dart';
 import 'package:sixvalley_vendor_app/provider/chat_provider.dart';
 import 'package:sixvalley_vendor_app/view/screens/chat/chat_screen.dart';
 import 'package:sixvalley_vendor_app/view/screens/chat/inbox_screen.dart';
+import 'package:sixvalley_vendor_app/view/screens/Subcriptionplans/MyBookingDetails.dart';
+import 'package:sixvalley_vendor_app/view/screens/menu/menu_screen.dart';
+import 'package:sixvalley_vendor_app/view/screens/order/order_screen.dart';
+import 'package:sixvalley_vendor_app/view/screens/wallet/wallet_screen.dart';
 
 class LocalNotificationService {
   static final FlutterLocalNotificationsPlugin
@@ -80,7 +84,7 @@ class LocalNotificationService {
   static Future<void> display(RemoteMessage message) async {
     try {
       final id = Random().nextInt(100000);
-      final payload = encodePayload(message.data);
+      final payload = _payloadFromMessage(message);
 
       const NotificationDetails notificationDetails = NotificationDetails(
         android: AndroidNotificationDetails(
@@ -131,11 +135,26 @@ class LocalNotificationService {
     return jsonEncode(map);
   }
 
+  /// FCM data plus the notification title/body (some pushes carry no data,
+  /// so the text is used as a routing fallback).
+  static String _payloadFromMessage(RemoteMessage message) {
+    final data = <String, dynamic>{...message.data};
+    final title = message.notification?.title;
+    final body = message.notification?.body;
+    if (title != null && (data['title'] == null || '${data['title']}'.isEmpty)) {
+      data['title'] = title;
+    }
+    if (body != null && (data['body'] == null || '${data['body']}'.isEmpty)) {
+      data['body'] = body;
+    }
+    return encodePayload(data);
+  }
+
   static void openFromRemoteMessage(
     RemoteMessage message, {
     bool deferIfNavigatorMissing = false,
   }) {
-    final payload = encodePayload(message.data);
+    final payload = _payloadFromMessage(message);
     handlePayload(payload, deferIfNavigatorMissing: deferIfNavigatorMissing);
   }
 
@@ -215,6 +234,8 @@ class LocalNotificationService {
       return;
     }
 
+    if (_openTargetScreen(navigator, data)) return;
+
     // Non-chat notifications with a user_id still open that chat.
     final userId = _extractUserId(data);
     if (userId != null) {
@@ -227,6 +248,57 @@ class LocalNotificationService {
         ),
       );
     }
+  }
+
+  /// Opens the screen a notification refers to, from its data map (FCM data
+  /// or a stored notification's `data`/`type`). Used for notification-list taps.
+  static void openFromData(Map<String, dynamic> data) {
+    final navigator = navigatorKey.currentState;
+    if (navigator == null) return;
+    _navigateFromPayload(navigator, encodePayload(data));
+  }
+
+  /// Booking / withdraw / account notifications. Returns true if handled.
+  static bool _openTargetScreen(
+      NavigatorState navigator, Map<String, dynamic> data) {
+    final type = (data['type'] ?? data['notification_type'] ?? '')
+        .toString()
+        .toLowerCase();
+    final bookingId = int.tryParse('${data['booking_id'] ?? ''}'.trim());
+    final text =
+        '${data['title'] ?? ''} ${data['body'] ?? data['description'] ?? ''}'
+            .toLowerCase();
+
+    if (type.contains('booking') ||
+        (bookingId != null && bookingId > 0) ||
+        (type.isEmpty && text.contains('booking'))) {
+      if (bookingId != null && bookingId > 0) {
+        navigator.push(CupertinoPageRoute(
+          builder: (_) => BookingDetailsScreen(bookingId: bookingId),
+        ));
+      } else {
+        navigator.push(CupertinoPageRoute(
+          builder: (_) => const OrderScreen(isBacButtonExist: true),
+        ));
+      }
+      return true;
+    }
+
+    if (type.contains('withdraw') ||
+        (type.isEmpty && text.contains('withdraw'))) {
+      navigator.push(
+        CupertinoPageRoute(builder: (_) => const WalletScreen()),
+      );
+      return true;
+    }
+
+    if (type == 'artist_approved' || type == 'artist_verified') {
+      navigator.push(
+        CupertinoPageRoute(builder: (_) => const ProfileMenuScreen()),
+      );
+      return true;
+    }
+    return false;
   }
 
   static bool _isChatNotification(Map<String, dynamic> data) {

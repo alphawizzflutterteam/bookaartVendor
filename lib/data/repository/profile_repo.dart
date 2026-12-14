@@ -125,25 +125,18 @@ class ProfileRepo {
     return response;
   }
 
-  Future<ApiResponse> changePassword(String password, SellerModel user) async {
+  Future<ApiResponse> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
     try {
       final response = await dioClient!.post(
-        AppConstants.sellerAndBankUpdate,
+        AppConstants.changePasswordUri,
         data: {
-          '_method': 'put',
-          'f_name': user.fName ?? '',
-          'l_name': user.lName ?? '',
-          'phone': user.phone ?? '',
-          'type': user.type ?? 'service',
-          'address': user.address ?? '',
-          'state': user.state ?? '',
-          'city': user.city ?? '',
-          'area': user.area ?? '',
-          'zipcode': user.zipCode ?? '',
-          'description': user.description ?? '',
-          'seller_category_id': '${user.sellerCategoryId ?? ''}',
-          'seller_sub_category_id': '${user.sellerSubCategoryId ?? ''}',
-          'password': password,
+          'current_password': currentPassword,
+          'new_password': newPassword,
+          'confirm_password': confirmPassword,
         },
       );
       return ApiResponse.withSuccess(response);

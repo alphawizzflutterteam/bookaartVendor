@@ -4,6 +4,7 @@ import 'package:sixvalley_vendor_app/data/model/response/transaction_model.dart'
 import 'package:sixvalley_vendor_app/helper/date_converter.dart';
 import 'package:sixvalley_vendor_app/helper/price_converter.dart';
 import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
+import 'package:sixvalley_vendor_app/provider/profile_provider.dart';
 import 'package:sixvalley_vendor_app/provider/transaction_provider.dart';
 import 'package:sixvalley_vendor_app/view/base/custom_app_bar.dart';
 import 'package:sixvalley_vendor_app/view/base/no_data_screen.dart';
@@ -38,12 +39,17 @@ class _WalletScreenState extends State<WalletScreen> {
         onRefresh: () async {
           final provider =
               Provider.of<TransactionProvider>(context, listen: false);
-          await provider.getTransactionList(
-            context,
-            _statusFromIndex(provider.transactionTypeIndex),
-            '',
-            '',
-          );
+          // Refresh balance (available / pending / withdrawn) and history.
+          await Future.wait([
+            Provider.of<ProfileProvider>(context, listen: false)
+                .getSellerInfo(),
+            provider.getTransactionList(
+              context,
+              _statusFromIndex(provider.transactionTypeIndex),
+              '',
+              '',
+            ),
+          ]);
         },
         color: _purple,
         child: CustomScrollView(
@@ -250,6 +256,19 @@ class _WalletTxnCard extends StatelessWidget {
               ),
             ],
           ),
+          if (transaction.transactionNote?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 10),
+            Text(
+              '${getTranslated('note', context) ?? 'Note'}: ${transaction.transactionNote!.trim()}',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: approved == 2
+                    ? const Color(0xFFD32F2F)
+                    : const Color(0xFF555555),
+                height: 1.35,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           const Divider(height: 1, color: Color(0xFFF0F0F0)),
           const SizedBox(height: 12),

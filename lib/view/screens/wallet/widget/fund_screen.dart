@@ -291,7 +291,7 @@ class _FundScreenState extends State<FundScreen> {
                       // Process the data
                       print('Transaction ID: ${_transactionIdController.text}');
                       if (_image == null) {
-                        Fluttertoast.showToast(
+                        Fluttertoast.showToast(gravity: ToastGravity.TOP,
                             msg: 'Upload Screen short of transaction');
                         print('Image path: ${_image!.path}');
                       } else {
@@ -316,7 +316,7 @@ class _FundScreenState extends State<FundScreen> {
     String? token = prefs.getString(AppConstants.token);
 
     if (token == null) {
-      Fluttertoast.showToast(msg: "Token not found!");
+      Fluttertoast.showToast(gravity: ToastGravity.TOP, msg: "Token not found!");
       return;
     }
 
@@ -350,7 +350,7 @@ class _FundScreenState extends State<FundScreen> {
     isLoading = false;
     setState(() {});
 
-    Fluttertoast.showToast(msg: responseMap['message']);
+    Fluttertoast.showToast(gravity: ToastGravity.TOP, msg: responseMap['message']);
 
     if (response.statusCode == 200) {
       print('Image uploaded successfully');

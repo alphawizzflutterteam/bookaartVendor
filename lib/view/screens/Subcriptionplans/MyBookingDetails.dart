@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:sixvalley_vendor_app/view/base/custom_snackbar.dart';
 import 'dart:ui' as ui;
 
 import 'package:carousel_slider/carousel_slider.dart';
@@ -15,6 +16,7 @@ import 'package:sixvalley_vendor_app/utill/globles.dart';
 import 'package:sixvalley_vendor_app/view/base/custom_app_bar.dart';
 import 'package:sixvalley_vendor_app/view/base/custom_divider.dart';
 import 'package:sixvalley_vendor_app/widgets/app_dropdown.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../provider/splash_provider.dart';
 import '../../../utill/styles.dart';
@@ -24,9 +26,12 @@ import 'app_token_data.dart';
 class BookingDetailsScreen extends StatefulWidget {
   final BookingData? bookingData;
   final int status;
+  /// Booking primary id; used to load the booking when [bookingData] is not
+  /// available (e.g. opened from a notification) and for pull-to-refresh.
+  final int? bookingId;
 
   const BookingDetailsScreen(
-      {Key? key, required this.bookingData, required this.status})
+      {Key? key, this.bookingData, this.status = 0, this.bookingId})
       : super(key: key);
 
   @override
@@ -41,24 +46,71 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
 
   bool _isLoading = false;
 
+  BookingData? _booking;
+  bool _isFetching = false;
+  bool _fetchedOnce = false;
+
   String? bookingStatus;
   @override
   void initState() {
     super.initState();
-    bookingStatus = widget.bookingData?.status == 0
+    _booking = widget.bookingData;
+    _setBookingStatus();
+    if (_booking == null && widget.bookingId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _refreshBooking());
+    }
+  }
+
+  void _setBookingStatus() {
+    bookingStatus = _booking?.status == 0
         ? 'Pending'
-        : widget.bookingData?.status == 1
+        : _booking?.status == 1
             ? 'Confirm'
-            : widget.bookingData?.status == 2
+            : _booking?.status == 2
                 ? 'Completed'
-                : widget.bookingData?.status == 4
+                : _booking?.status == 4
                     ? 'Cancelled'
                     : '';
   }
 
+  /// Reloads this booking from the server (pull-to-refresh / notification).
+  Future<void> _refreshBooking() async {
+    final id = _booking?.id ?? widget.bookingId;
+    if (id == null) return;
+    setState(() => _isFetching = true);
+    final fresh = await Provider.of<OrderProvider>(context, listen: false)
+        .getBookingDetails(id);
+    if (!mounted) return;
+    setState(() {
+      _isFetching = false;
+      _fetchedOnce = true;
+      if (fresh != null) {
+        _booking = fresh;
+        _setBookingStatus();
+      }
+    });
+  }
+
+  Future<void> _callCustomer(String phone) async {
+    final number = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (number.isEmpty) return;
+    final uri = Uri(scheme: 'tel', path: number);
+    try {
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        showCustomSnackBar('Unable to open the phone dialer', context);
+      }
+    } catch (_) {
+      if (mounted) {
+        showCustomSnackBar('Unable to open the phone dialer', context);
+      }
+    }
+  }
+
   List<String> _serviceImages() {
     try {
-      final raw = widget.bookingData?.service?.images;
+      final raw = _booking?.service?.images;
       if (raw == null || raw.isEmpty) return [];
       final decoded = json.decode(raw);
       if (decoded is List) {
@@ -104,7 +156,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   }
 
   String _formatCreatedAt() {
-    final raw = widget.bookingData?.createdAt;
+    final raw = _booking?.createdAt;
     if (raw == null || raw.isEmpty) return '';
     try {
       return DateFormat('MMM dd, yyyy • HH:mm').format(DateTime.parse(raw));
@@ -129,14 +181,14 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   }
 
   List<String> _bookingDateLabels() {
-    final dates = widget.bookingData?.bookingDates ?? [];
+    final dates = _booking?.bookingDates ?? [];
     final labels = dates
         .map(_formatSingleDate)
         .where((e) => e.isNotEmpty)
         .toList();
     if (labels.isNotEmpty) return labels;
 
-    final raw = widget.bookingData?.bookingDatetime;
+    final raw = _booking?.bookingDatetime;
     if (raw == null || raw.trim().isEmpty) return [];
     return raw
         .split(RegExp(r'\s*[-–]\s*'))
@@ -146,8 +198,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   }
 
   String _formatTimeSlot() {
-    final rawTime = widget.bookingData?.bookingTime?.trim() ?? '';
-    final till = widget.bookingData?.tillTime?.trim() ?? '';
+    final rawTime = _booking?.bookingTime?.trim() ?? '';
+    final till = _booking?.tillTime?.trim() ?? '';
 
     String? from;
     String? to;
@@ -172,7 +224,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   }
 
   Widget _buildBookingIdRow() {
-    final id = widget.bookingData?.bookingId ?? '-';
+    final id = _booking?.bookingId ?? '-';
     final displayId = id.toUpperCase().startsWith('BID') ? '#$id' : '#BID-$id';
 
     return Padding(
@@ -305,7 +357,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     final images = _serviceImages();
     final splash = Provider.of<SplashProvider>(context, listen: false);
     final baseUrl = splash.baseUrls?.productImageUrl ?? '';
-    final thumbnail = widget.bookingData?.service?.thumbnail;
+    final thumbnail = _booking?.service?.thumbnail;
 
     if (images.isEmpty && (thumbnail == null || thumbnail.isEmpty)) {
       return Container(
@@ -373,9 +425,9 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   }
 
   Widget _buildServiceOverviewCard() {
-    final serviceName = widget.bookingData?.service?.name ?? 'Service';
+    final serviceName = _booking?.service?.name ?? 'Service';
     final price =
-        widget.bookingData?.paidAmount ?? widget.bookingData?.sellerAmount;
+        _booking?.paidAmount ?? _booking?.sellerAmount;
 
     return Container(
       width: double.infinity,
@@ -391,7 +443,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               Positioned(
                 top: 12,
                 right: 12,
-                child: _statusBadgeOverlay(widget.bookingData?.status ?? 0),
+                child: _statusBadgeOverlay(_booking?.status ?? 0),
               ),
             ],
           ),
@@ -434,26 +486,38 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
         title: 'Booking Details',
         isBackButtonExist: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildBookingIdRow(),
-            _buildServiceOverviewCard(),
-            bookingDetail(),
-            customerDetail(),
-            paymentBreakdown(),
-            summary(),
-            if (widget.bookingData?.status != 0) statusAndPayment(),
-            if (_isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Center(child: CircularProgressIndicator()),
+      body: _booking == null
+          ? Center(
+              child: _isFetching || (widget.bookingId != null && !_fetchedOnce)
+                  ? const CircularProgressIndicator(color: _purple)
+                  : const Text('Booking not found'),
+            )
+          : RefreshIndicator(
+              color: _purple,
+              onRefresh: _refreshBooking,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildBookingIdRow(),
+                    _buildServiceOverviewCard(),
+                    bookingDetail(),
+                    customerDetail(),
+                    paymentBreakdown(),
+                    summary(),
+                    customerReview(),
+                    if (_booking?.status != 0) statusAndPayment(),
+                    if (_isLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                  ],
+                ),
               ),
-          ],
-        ),
-      ),
+            ),
     );
   }
 
@@ -631,9 +695,11 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   }
 
   Widget customerDetail() {
-    final user = widget.bookingData?.user;
+    final user = _booking?.user;
     final name = '${user?.fName ?? ''} ${user?.lName ?? ''}'.trim();
-    final phone = user?.phone ?? '';
+    final phone = (user?.phone?.trim().isNotEmpty == true)
+        ? user!.phone!.trim()
+        : (_booking?.patientMobile?.trim() ?? '');
     final displayPhone =
         phone.isEmpty ? '' : (phone.startsWith('+') ? phone : '+91 $phone');
 
@@ -704,8 +770,115 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                   ],
                 ),
               ),
+              if (phone.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Material(
+                  color: const Color(0xFF1B8724),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => _callCustomer(phone),
+                    child: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Icon(Icons.call, color: Colors.white, size: 22),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
+        ),
+      ],
+    );
+  }
+
+  /// Customer's rating & review for this booking's service.
+  Widget customerReview() {
+    final review = _booking?.review;
+    final rating = (review?.rating ?? 0).clamp(0, 5);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeader('Customer Rating & Review', Icons.star_outline_rounded),
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 18),
+          padding: const EdgeInsets.all(16),
+          decoration: _cardDecoration(),
+          child: review == null
+              ? Text(
+                  'The customer has not rated this service yet.',
+                  style: robotoRegular.copyWith(
+                    fontSize: 13,
+                    color: const Color(0xFF6B7280),
+                  ),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        ...List.generate(
+                          5,
+                          (i) => Icon(
+                            i < rating
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 22,
+                            color: const Color(0xFFFFB300),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '$rating/5',
+                          style: robotoMedium.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: _navyText,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (review.comment?.trim().isNotEmpty == true) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        review.comment!.trim(),
+                        style: robotoRegular.copyWith(
+                          fontSize: 14,
+                          color: _navyText,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                    if (review.attachment.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 64,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: review.attachment.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          itemBuilder: (_, i) => ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.network(
+                              review.attachment[i],
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                width: 64,
+                                height: 64,
+                                color: const Color(0xFFF5F5F5),
+                                child: const Icon(Icons.broken_image_outlined,
+                                    color: _labelGrey),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
         ),
       ],
     );
@@ -741,13 +914,13 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
 
   Widget paymentBreakdown() {
     final serviceFee =
-        widget.bookingData?.sellerAmount ?? widget.bookingData?.paidAmount;
+        _booking?.sellerAmount ?? _booking?.paidAmount;
     final grandTotal =
-        widget.bookingData?.paidAmount ?? widget.bookingData?.sellerAmount;
+        _booking?.paidAmount ?? _booking?.sellerAmount;
     final hasServiceFee = serviceFee != null && serviceFee > 0;
     final hasGrandTotal = grandTotal != null && grandTotal > 0;
     final hasPaymentMethod =
-        widget.bookingData?.paymentMethod?.isNotEmpty == true;
+        _booking?.paymentMethod?.isNotEmpty == true;
 
     if (!hasServiceFee && !hasGrandTotal && !hasPaymentMethod) {
       return const SizedBox.shrink();
@@ -781,7 +954,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                 if (hasServiceFee || hasGrandTotal) const SizedBox(height: 8),
                 _paymentRow(
                   'Payment Method',
-                  widget.bookingData!.paymentMethod!,
+                  _booking!.paymentMethod!,
                 ),
               ],
             ],
@@ -807,17 +980,17 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               _detailRow(
                 icon: Icons.badge_outlined,
                 label: 'Booking Name',
-                value: widget.bookingData?.patientName,
+                value: _booking?.patientName,
               ),
               _detailRow(
                 icon: Icons.phone_android_outlined,
                 label: 'Booking Mobile',
-                value: widget.bookingData?.patientMobile,
+                value: _booking?.patientMobile,
               ),
               _detailRow(
                 icon: Icons.mail_outline,
                 label: 'Booking Email',
-                value: widget.bookingData?.patientEmail,
+                value: _booking?.patientEmail,
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
@@ -853,9 +1026,9 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                               ),
                             ),
                             child: Text(
-                              widget.bookingData?.googleAddress?.isNotEmpty ==
+                              _booking?.googleAddress?.isNotEmpty ==
                                       true
-                                  ? widget.bookingData!.googleAddress!
+                                  ? _booking!.googleAddress!
                                   : 'N/A',
                               style: robotoRegular.copyWith(
                                 fontSize: 13,
@@ -965,7 +1138,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                                   ? '4'
                                   : '3';
                   provider.updateBookingStatus(
-                    widget.bookingData?.id,
+                    _booking?.id,
                     status,
                     context,
                     provider.orderType,
@@ -1041,7 +1214,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
         ),
       );
       request.fields.addAll({
-        'service_id': widget.bookingData!.serviceId.toString(),
+        'service_id': _booking!.serviceId.toString(),
         'date': formattedDate,
       });
 
@@ -1065,16 +1238,14 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
         print("Success: ${rescheduleModel.toString()}");
         return rescheduleModel;
       } else {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Something went wrong')));
+        showCustomSnackBar('Something went wrong', context, isError: true);
         return null;
       }
     } catch (error) {
       setState(() {
         isLoading = false;
       });
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Error: $error')));
+      showCustomSnackBar('Error: $error', context, isError: true);
       return null;
     }
   }
@@ -1137,7 +1308,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                     onTap: () {
                       _rescheduleBooking(
                         bookingdate: selectedDate ?? DateTime.now(),
-                        id: widget.bookingData!.id.toString(),
+                        id: _booking!.id.toString(),
                         slotid: slot.slotId.toString(),
                       );
                       Navigator.pop(context);
@@ -1213,8 +1384,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       if (response.statusCode == 200) {
         var result = await response.stream.bytesToString();
         print("Reschedule Success: $result");
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Reschedule Success')));
+        showCustomSnackBar('Reschedule Success', context, isError: false);
       } else {
         var errorMessage = await response.stream.bytesToString();
         print("Error: $errorMessage");
@@ -1265,8 +1435,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showCustomSnackBar(message, context, isError: true);
   }
 }
 

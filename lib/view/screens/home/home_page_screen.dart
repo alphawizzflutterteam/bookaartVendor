@@ -256,8 +256,10 @@ class _HomePageScreenState extends State<HomePageScreen> {
                             },
                           ),
                         ),
-                        const SliverToBoxAdapter(
-                          child: HomeStatsGridWidget(),
+                        SliverToBoxAdapter(
+                          child: HomeStatsGridWidget(
+                            onOpenBookings: widget.callback,
+                          ),
                         ),
                         const SliverToBoxAdapter(
                           child: SizedBox(height: 16),
