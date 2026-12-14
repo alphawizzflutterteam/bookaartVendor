@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -41,6 +43,7 @@ class AuthProvider with ChangeNotifier {
   int get selectionTabIndex => _selectionTabIndex;
 
   TextEditingController firstNameController = TextEditingController();
+  TextEditingController referalCodeController = TextEditingController();
   TextEditingController lastNameController = TextEditingController();
   TextEditingController emailController = TextEditingController();
   TextEditingController descriptionController = TextEditingController();
@@ -59,7 +62,16 @@ class AuthProvider with ChangeNotifier {
   TextEditingController gstController = TextEditingController();
   TextEditingController adharController = TextEditingController();
 
+  /// Selected gender for signup API: male / female / other
+  String? selectedGender;
+
+  void setSelectedGender(String? value) {
+    selectedGender = value;
+    notifyListeners();
+  }
+
   FocusNode firstNameNode = FocusNode();
+  FocusNode referalCodeNode = FocusNode();
   FocusNode lastNameNode = FocusNode();
   FocusNode emailNode = FocusNode();
   FocusNode phoneNode = FocusNode();
@@ -91,25 +103,103 @@ class AuthProvider with ChangeNotifier {
         isOtpLogin: isOtpLogin,
         deviceToken: token,
         otp: otp);
-    print("login_______$ApiResponse");
 
-    if (apiResponse.response != null &&
-        apiResponse.response!.statusCode == 200) {
-      _isLoading = false;
-      Map map = apiResponse.response!.data;
-      String token = map["token"];
-      await authRepo!.saveUserToken(token);
-    } else {
-      _isLoading = false;
-      showCustomSnackBar(
-          getTranslated(
-              'invalid_credential_or_account_not_verified_yet', Get.context!),
-          Get.context!);
+    _isLoading = false;
+    final hasToken = _loginHasToken(apiResponse);
+    final loginError = _getLoginErrorInfo(apiResponse);
+    final apiMessage = _extractApiMessageFromBody(apiResponse);
+
+    if (apiMessage.isNotEmpty) {
+      showCustomSnackBar(apiMessage, Get.context!, isError: !hasToken);
+    }
+
+    if (hasToken) {
+      final data = _normalizeResponseData(apiResponse.response!.data);
+      await authRepo!.saveUserToken(data['token'].toString());
+    } else if (loginError['message'] ==
+        'Invalid credential or account no verified yet') {
       Navigator.push(
           context, MaterialPageRoute(builder: (context) => WaitingScreen()));
     }
     notifyListeners();
     return apiResponse;
+  }
+
+  /// Login messages only from API response body — no static/fallback text.
+  String _extractApiMessageFromBody(ApiResponse apiResponse) {
+    if (apiResponse.response?.data == null) return '';
+
+    final data = _normalizeResponseData(apiResponse.response!.data);
+    final errorsMessage = _messageFromErrorsData(data);
+    if (errorsMessage.isNotEmpty) return errorsMessage;
+
+    return data['message']?.toString() ?? '';
+  }
+
+  Map<String, String> _getLoginErrorInfo(ApiResponse apiResponse) {
+    if (apiResponse.response?.data == null) {
+      return {'code': '', 'message': ''};
+    }
+
+    final data = _normalizeResponseData(apiResponse.response!.data);
+    final errorsMessage = _messageFromErrorsData(data);
+    if (errorsMessage.isNotEmpty) {
+      return {
+        'code': _codeFromErrorsData(data),
+        'message': errorsMessage,
+      };
+    }
+
+    final topMessage = data['message']?.toString() ?? '';
+    return {'code': '', 'message': topMessage};
+  }
+
+  bool _loginHasToken(ApiResponse apiResponse) {
+    if (apiResponse.response?.statusCode != 200) return false;
+    final data = _normalizeResponseData(apiResponse.response!.data);
+    if (_hasErrorsInData(data)) return false;
+    return data['token'] != null && data['token'].toString().isNotEmpty;
+  }
+
+  Future<bool> verifyLoginPassword({
+    required String mobile,
+    required String password,
+  }) async {
+    final token = await FirebaseMessaging.instance.getToken();
+    final apiResponse = await authRepo!.login(
+      mobile: mobile,
+      password: password,
+      isOtpLogin: false,
+      deviceToken: token,
+    );
+    return _loginHasToken(apiResponse);
+  }
+
+  bool _hasErrorsInData(Map<String, dynamic> data) {
+    final errors = data['errors'];
+    return errors is List && errors.isNotEmpty;
+  }
+
+  String _messageFromErrorsData(Map<String, dynamic> data) {
+    final errors = data['errors'];
+    if (errors is! List || errors.isEmpty) return '';
+
+    final first = errors.first;
+    if (first is Map) {
+      return Map<String, dynamic>.from(first)['message']?.toString() ?? '';
+    }
+    return '';
+  }
+
+  String _codeFromErrorsData(Map<String, dynamic> data) {
+    final errors = data['errors'];
+    if (errors is! List || errors.isEmpty) return '';
+
+    final first = errors.first;
+    if (first is Map) {
+      return Map<String, dynamic>.from(first)['code']?.toString() ?? '';
+    }
+    return '';
   }
 
   updateSelectedIndex(int index) {
@@ -216,7 +306,7 @@ class AuthProvider with ChangeNotifier {
       _isPhoneNumberVerificationButtonLoading;
 
   updateVerificationCode(String query) {
-    if (query.length == 4) {
+    if (query.length == 6) {
       _isEnableVerificationCode = true;
     } else {
       _isEnableVerificationCode = false;
@@ -294,33 +384,51 @@ class AuthProvider with ChangeNotifier {
     return responseModel;
   }
 
-  void pickImage(bool isProfile, bool shopLogo, bool isRemove, bool isAadhar,
+  Future<void> pickImage(bool isProfile, bool shopLogo, bool isRemove, bool isAadhar,
       bool isPanCard,
-      {bool secondary = false, bool isAadharBack = false}) async {
+      {bool secondary = false,
+      bool isAadharBack = false,
+      ImageSource source = ImageSource.gallery}) async {
     if (isRemove) {
-      _sellerProfileImage = null;
-      _shopLogo = null;
-      _shopBanner = null;
-      secondaryBanner = null;
-    } else {
       if (isProfile) {
-        _sellerProfileImage =
-            await ImagePicker().pickImage(source: ImageSource.gallery);
+        _sellerProfileImage = null;
       } else if (shopLogo) {
-        _shopLogo = await ImagePicker().pickImage(source: ImageSource.gallery);
+        _shopLogo = null;
       } else if (secondary) {
-        secondaryBanner =
-            await ImagePicker().pickImage(source: ImageSource.gallery);
+        secondaryBanner = null;
       } else if (isAadhar) {
-        _aadhar = await ImagePicker().pickImage(source: ImageSource.gallery);
+        _aadhar = null;
       } else if (isPanCard) {
-        _panCard = await ImagePicker().pickImage(source: ImageSource.gallery);
+        _panCard = null;
       } else if (isAadharBack) {
-        _aadharBack =
-            await ImagePicker().pickImage(source: ImageSource.gallery);
+        _aadharBack = null;
       } else {
-        _shopBanner =
-            await ImagePicker().pickImage(source: ImageSource.gallery);
+        _shopBanner = null;
+      }
+    } else {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 80,
+      );
+      if (picked == null) {
+        notifyListeners();
+        return;
+      }
+
+      if (isProfile) {
+        _sellerProfileImage = picked;
+      } else if (shopLogo) {
+        _shopLogo = picked;
+      } else if (secondary) {
+        secondaryBanner = picked;
+      } else if (isAadhar) {
+        _aadhar = picked;
+      } else if (isPanCard) {
+        _panCard = picked;
+      } else if (isAadharBack) {
+        _aadharBack = picked;
+      } else {
+        _shopBanner = picked;
       }
     }
 
@@ -347,6 +455,7 @@ class AuthProvider with ChangeNotifier {
       _isLoading = false;
       firstNameController.clear();
       lastNameController.clear();
+      referalCodeController.clear();
       phoneController.clear();
       emailController.clear();
       passwordController.clear();
@@ -354,28 +463,217 @@ class AuthProvider with ChangeNotifier {
       shopNameController.clear();
       shopAddressController.clear();
       gstController.clear();
+      selectedGender = null;
       //typeController.clear();
       _sellerProfileImage = null;
       _shopLogo = null;
       _shopBanner = null;
       secondaryBanner = null;
+      _isRegistrationPhoneVerified = false;
+      _registrationOtpCode = '';
+      _isEnableRegistrationOtp = false;
       showCustomSnackBar(
           getTranslated("you_are_successfully_registered", Get.context!),
           Get.context!,
           isError: false);
     } else {
       _isLoading = false;
-      Map map = response.response!.data;
-      String? message = map['message'];
-      showCustomSnackBar(message, Get.context!);
+      showCustomSnackBar(
+        _registrationErrorMessage(response.response?.data),
+        Get.context!,
+      );
     }
     _isLoading = false;
     notifyListeners();
     return response;
   }
 
+  String _registrationErrorMessage(dynamic data) {
+    dynamic parsed = data;
+    if (data is String) {
+      try {
+        parsed = jsonDecode(data);
+      } catch (_) {
+        return data;
+      }
+    }
+
+    if (parsed is Map) {
+      final message = parsed['message'];
+      if (message is String && message.isNotEmpty) {
+        return message;
+      }
+      if (message is List && message.isNotEmpty) {
+        final messages = message
+            .map((item) {
+              if (item is Map) {
+                return item['message']?.toString() ?? '';
+              }
+              return item.toString();
+            })
+            .where((text) => text.isNotEmpty)
+            .toList();
+        if (messages.isNotEmpty) {
+          return messages.join('\n');
+        }
+      }
+      final error = parsed['error'];
+      if (error is String && error.isNotEmpty) {
+        return error;
+      }
+    }
+
+    return getTranslated('registration_failed', Get.context!) ??
+        'Registration failed. Please try again.';
+  }
+
   String? _countryDialCode = '+880';
   String? get countryDialCode => _countryDialCode;
+
+  bool _isRegistrationPhoneVerified = false;
+  bool get isRegistrationPhoneVerified => _isRegistrationPhoneVerified;
+
+  int _registrationResendTime = 60;
+  int get registrationResendTime => _registrationResendTime;
+
+  String _registrationOtpCode = '';
+  String get registrationOtpCode => _registrationOtpCode;
+
+  bool _isEnableRegistrationOtp = false;
+  bool get isEnableRegistrationOtp => _isEnableRegistrationOtp;
+
+  bool _isRegistrationOtpLoading = false;
+  bool get isRegistrationOtpLoading => _isRegistrationOtpLoading;
+
+  void resetRegistrationPhoneVerification() {
+    _isRegistrationPhoneVerified = false;
+    _registrationOtpCode = '';
+    _isEnableRegistrationOtp = false;
+    _registrationResendTime = 60;
+    notifyListeners();
+  }
+
+  void updateRegistrationOtpCode(String query) {
+    _registrationOtpCode = query;
+    _isEnableRegistrationOtp = query.length == 6;
+    notifyListeners();
+  }
+
+  ResponseModel _parseRegistrationOtpResponse(ApiResponse apiResponse) {
+    if (apiResponse.response != null &&
+        apiResponse.response!.statusCode == 200) {
+      final data = _normalizeResponseData(apiResponse.response!.data);
+      final message = data['message']?.toString() ?? '';
+      final statusValue =
+          data.containsKey('status') ? data['status'] : data['success'];
+
+      if (_isFailureStatus(statusValue)) {
+        return ResponseModel(
+            false, message.isNotEmpty ? message : 'Something went wrong');
+      }
+
+      if (_isSuccessfulStatus(statusValue) ||
+          (statusValue == null &&
+              message.isNotEmpty &&
+              !_looksLikeErrorMessage(message))) {
+        final resendTime = int.tryParse(data['resend_time']?.toString() ?? '');
+        _registrationResendTime =
+            (resendTime != null && resendTime > 0) ? resendTime : 60;
+        return ResponseModel(true, message);
+      }
+
+      return ResponseModel(
+          false, message.isNotEmpty ? message : 'Something went wrong');
+    }
+
+    String? errorMessage;
+    if (apiResponse.error is String) {
+      errorMessage = apiResponse.error.toString();
+    } else if (apiResponse.error != null) {
+      ErrorResponse errorResponse = apiResponse.error;
+      errorMessage = errorResponse.errors![0].message;
+    }
+    return ResponseModel(false, errorMessage);
+  }
+
+  Map<String, dynamic> _normalizeResponseData(dynamic rawData) {
+    if (rawData is Map<String, dynamic>) return rawData;
+    if (rawData is Map) return Map<String, dynamic>.from(rawData);
+    if (rawData is String && rawData.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawData);
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      } catch (_) {}
+    }
+    return {};
+  }
+
+  bool _isSuccessfulStatus(dynamic value) {
+    if (value == true || value == 1) return true;
+    if (value is String) {
+      final normalized = value.toLowerCase().trim();
+      return normalized == 'true' ||
+          normalized == '1' ||
+          normalized == 'success';
+    }
+    return false;
+  }
+
+  bool _isFailureStatus(dynamic value) {
+    if (value == false || value == 0) return true;
+    if (value is String) {
+      final normalized = value.toLowerCase().trim();
+      return normalized == 'false' || normalized == '0' || normalized == 'fail';
+    }
+    return false;
+  }
+
+  bool _looksLikeErrorMessage(String message) {
+    final normalized = message.toLowerCase();
+    return normalized.contains('invalid') ||
+        normalized.contains('fail') ||
+        normalized.contains('wrong') ||
+        normalized.contains('expired') ||
+        normalized.contains('error') ||
+        normalized.contains('not match');
+  }
+
+  Future<ResponseModel> checkRegisterPhone(
+      String emailOrPhone, String type) async {
+    _isLoading = true;
+    notifyListeners();
+    ApiResponse apiResponse =
+        await authRepo!.checkRegisterPhone(emailOrPhone, type);
+    _isLoading = false;
+    notifyListeners();
+    return _parseRegistrationOtpResponse(apiResponse);
+  }
+
+  Future<ResponseModel> resendRegisterOtp(String phone) async {
+    _isRegistrationOtpLoading = true;
+    notifyListeners();
+    ApiResponse apiResponse = await authRepo!.resendRegisterOtp(phone);
+    _isRegistrationOtpLoading = false;
+    notifyListeners();
+    return _parseRegistrationOtpResponse(apiResponse);
+  }
+
+  Future<ResponseModel> verifyRegisterPhone(String phone) async {
+    _isRegistrationOtpLoading = true;
+    notifyListeners();
+    ApiResponse apiResponse =
+        await authRepo!.verifyRegisterPhone(phone, _registrationOtpCode.trim());
+    _isRegistrationOtpLoading = false;
+    notifyListeners();
+
+    final responseModel = _parseRegistrationOtpResponse(apiResponse);
+    if (responseModel.isSuccess) {
+      _isRegistrationPhoneVerified = true;
+      phoneController.text = phone;
+      notifyListeners();
+    }
+    return responseModel;
+  }
 
   void setCountryDialCode(String? setValue) {
     _countryDialCode = setValue;

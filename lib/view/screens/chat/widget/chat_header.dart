@@ -5,7 +5,6 @@ import 'package:sixvalley_vendor_app/provider/chat_provider.dart';
 import 'package:sixvalley_vendor_app/utill/dimensions.dart';
 import 'package:sixvalley_vendor_app/utill/images.dart';
 import 'package:sixvalley_vendor_app/view/base/custom_search_field.dart';
-import 'package:sixvalley_vendor_app/view/screens/chat/widget/chat_type_button.dart';
 
 class ChatHeader extends StatefulWidget {
   const ChatHeader({Key? key}) : super(key: key);
@@ -16,50 +15,32 @@ class ChatHeader extends StatefulWidget {
 
 class _ChatHeaderState extends State<ChatHeader> {
   final TextEditingController _textEditingController = TextEditingController();
+
+  @override
+  void dispose() {
+    _textEditingController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<ChatProvider>(builder: (context, chat, _) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(
-            Dimensions.paddingSizeDefault,
-            Dimensions.paddingSizeDefault,
-            Dimensions.paddingSizeDefault,
-            Dimensions.paddingSizeSmall),
+          Dimensions.paddingSizeDefault,
+          Dimensions.paddingSizeDefault,
+          Dimensions.paddingSizeDefault,
+          Dimensions.paddingSizeSmall,
+        ),
         child: SizedBox(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                height: 50,
-                child: CustomSearchField(
-                  controller: _textEditingController,
-                  hint: getTranslated('search', context),
-                  prefix: Images.iconsSearch,
-                  iconPressed: () => () {},
-                  onSubmit: (text) => () {},
-                  onChanged: (value) {
-                    if (value.toString().isNotEmpty) {
-                      chat.searchedChatList(context, value);
-                    }
-                  },
-                ),
-              ),
-              SizedBox(
-                height: 40,
-                child: Row(
-                  children: [
-                    ChatTypeButton(
-                        text: getTranslated('customer', context), index: 0),
-                    const SizedBox(width: Dimensions.paddingSizeDefault),
-                    ChatTypeButton(
-                        text: getTranslated('delivery-man', context), index: 1),
-                    const SizedBox(width: Dimensions.paddingSizeDefault),
-                    ChatTypeButton(
-                        text: getTranslated('admin', context), index: 2),
-                  ],
-                ),
-              ),
-            ],
+          height: 50,
+          child: CustomSearchField(
+            controller: _textEditingController,
+            hint: getTranslated('search', context),
+            prefix: Images.iconsSearch,
+            iconPressed: () {},
+            onSubmit: (text) {},
+            onChanged: (value) => chat.setSearchQuery(value ?? ''),
           ),
         ),
       );

@@ -8,6 +8,7 @@ import 'package:sixvalley_vendor_app/data/repository/chat_repo.dart';
 import 'package:sixvalley_vendor_app/data/repository/coupon_repo.dart';
 import 'package:sixvalley_vendor_app/data/repository/delivery_man_repo.dart';
 import 'package:sixvalley_vendor_app/data/repository/emergency_contact_repo.dart';
+import 'package:sixvalley_vendor_app/data/repository/notification_repo.dart';
 import 'package:sixvalley_vendor_app/data/repository/order_repo.dart';
 import 'package:sixvalley_vendor_app/data/repository/profile_repo.dart';
 import 'package:sixvalley_vendor_app/data/repository/refund_repo.dart';
@@ -27,6 +28,7 @@ import 'package:sixvalley_vendor_app/provider/emergency_contact_provider.dart';
 import 'package:sixvalley_vendor_app/provider/language_provider.dart';
 import 'package:sixvalley_vendor_app/provider/localization_provider.dart';
 import 'package:sixvalley_vendor_app/provider/bottom_menu_provider.dart';
+import 'package:sixvalley_vendor_app/provider/notification_provider.dart';
 import 'package:sixvalley_vendor_app/provider/order_provider.dart';
 import 'package:sixvalley_vendor_app/provider/product_provider.dart';
 import 'package:sixvalley_vendor_app/provider/product_review_provider.dart';
@@ -59,6 +61,7 @@ Future<void> init() async {
   sl.registerLazySingleton(() => OrderRepo(dioClient: sl()));
   sl.registerLazySingleton(() => BankInfoRepo(dioClient: sl(), sharedPreferences: sl()));
   sl.registerLazySingleton(() => ChatRepo(dioClient: sl()));
+  sl.registerLazySingleton(() => NotificationRepo(dioClient: sl()));
   sl.registerLazySingleton(() => BusinessRepo());
   sl.registerLazySingleton(() => TransactionRepo(dioClient: sl()));
   sl.registerLazySingleton(() => SellerRepo(dioClient: sl()));
@@ -82,6 +85,10 @@ Future<void> init() async {
   sl.registerFactory(() => OrderProvider(orderRepo: sl()));
   sl.registerFactory(() => BankInfoProvider(bankInfoRepo: sl()));
   sl.registerFactory(() => ChatProvider(chatRepo: sl()));
+  sl.registerFactory(() => NotificationProvider(
+        notificationRepo: sl(),
+        sharedPreferences: sl(),
+      ));
   sl.registerFactory(() => BusinessProvider(businessRepo: sl()));
   sl.registerFactory(() => TransactionProvider(transactionRepo: sl()));
   sl.registerFactory(() => SellerProvider(shopRepo: sl()));

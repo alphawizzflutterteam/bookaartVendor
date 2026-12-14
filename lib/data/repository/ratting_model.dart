@@ -35,6 +35,7 @@ class RattingModel {
 class Reviews {
   int? id;
   int? productId;
+  int? serviceId;
   int? customerId;
   String? comment;
   List<String>? attachment;
@@ -49,6 +50,7 @@ class Reviews {
   Reviews(
       {this.id,
         this.productId,
+        this.serviceId,
         this.customerId,
         this.comment,
         this.attachment,
@@ -63,16 +65,26 @@ class Reviews {
   Reviews.fromJson(Map<String, dynamic> json) {
     id = json['id'];
     productId = json['product_id'];
+    serviceId = json['service_id'];
     customerId = json['customer_id'];
     comment = json['comment'];
-    attachment = json['attachment'].cast<String>();
-    rating = json['rating'].toDouble();
+    if (json['attachment'] != null) {
+      try {
+        attachment = List<String>.from(json['attachment']);
+      } catch (_) {
+        attachment = json['attachment']?.cast<String>();
+      }
+    }
+    rating = json['rating'] != null ? json['rating'].toDouble() : 0.0;
     status = json['status'];
-    isSaved = int.parse(json['is_saved'].toString());
+    isSaved = json['is_saved'] != null ? int.parse(json['is_saved'].toString()) : 0;
     createdAt = json['created_at'];
     updatedAt = json['updated_at'];
-    product =
-    json['product'] != null ? Product.fromJson(json['product']) : null;
+    product = json['product'] != null
+        ? Product.fromJson(json['product'])
+        : json['service'] != null
+            ? Product.fromJson(json['service'])
+            : null;
     customer = json['customer'] != null
         ? Customer.fromJson(json['customer'])
         : null;

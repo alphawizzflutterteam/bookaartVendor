@@ -62,6 +62,7 @@ class _AddNewCustomerScreenState extends State<AddNewCustomerScreen> {
                       bottom: Dimensions.paddingSizeSmall),
                   child: CustomTextField(
                     border: true,
+                    isNameField: true,
                     hintText: getTranslated('first_name', context),
                     focusNode: _fNameNode,
                     nextNode: _lNameNode,
@@ -77,6 +78,7 @@ class _AddNewCustomerScreenState extends State<AddNewCustomerScreen> {
                       bottom: Dimensions.paddingSizeSmall),
                   child: CustomTextField(
                     border: true,
+                    isNameField: true,
                     hintText: getTranslated('last_name', context),
                     focusNode: _lNameNode,
                     nextNode: _emailNode,

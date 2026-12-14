@@ -62,6 +62,7 @@ class BookingData {
   double? sellerAmount;
   double? adminAmount;
   String? bookingDatetime;
+  List<String>? bookingDates;
   int? slotId;
   dynamic? landmark;
   String? complaint;
@@ -115,6 +116,7 @@ class BookingData {
         this.sellerAmount,
         this.adminAmount,
         this.bookingDatetime,
+        this.bookingDates,
         this.slotId,
         this.landmark,
         this.complaint,
@@ -145,6 +147,47 @@ class BookingData {
         this.user,
         this.service});
 
+  String get displayBookingDateRange {
+    String formatOne(String raw) {
+      final value = raw.trim();
+      if (value.isEmpty) return '';
+      try {
+        final datePart = value.contains('T') ? value.split('T').first : value;
+        final parsed = DateTime.parse(datePart);
+        return '${_monthShort(parsed.month)} ${parsed.day.toString().padLeft(2, '0')}, ${parsed.year}';
+      } catch (_) {
+        return value;
+      }
+    }
+
+    final dates = bookingDates ?? [];
+    if (dates.isNotEmpty) {
+      final first = formatOne(dates.first);
+      if (dates.length == 1) return first;
+      final last = formatOne(dates.last);
+      return '$first – $last';
+    }
+
+    final raw = bookingDatetime?.trim() ?? '';
+    if (raw.isEmpty) return '';
+    if (raw.contains(' - ')) {
+      final parts = raw.split(RegExp(r'\s*-\s*'));
+      if (parts.length >= 2) {
+        return '${formatOne(parts.first)} – ${formatOne(parts.last)}';
+      }
+    }
+    return formatOne(raw);
+  }
+
+  static String _monthShort(int month) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    if (month < 1 || month > 12) return '';
+    return months[month - 1];
+  }
+
   BookingData.fromJson(Map<String, dynamic> json) {
     id = json['id'];
     bookingId = json['booking_id'];
@@ -167,7 +210,13 @@ class BookingData {
     area = json['area'];
     sellerAmount = double.tryParse(json['seller_amount'].toString());
     adminAmount = double.tryParse(json['admin_amount'].toString());
-    bookingDatetime = json['booking_datetime'];
+    bookingDatetime = json['booking_datetime']?.toString();
+    if (json['booking_dates'] is List) {
+      bookingDates = (json['booking_dates'] as List)
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty && e.toLowerCase() != 'null')
+          .toList();
+    }
     slotId = json['slot_id'];
     landmark = json['landmark'];
     complaint = json['complaint'];
@@ -224,6 +273,7 @@ class BookingData {
     data['seller_amount'] = sellerAmount;
     data['admin_amount'] = adminAmount;
     data['booking_datetime'] = bookingDatetime;
+    data['booking_dates'] = bookingDates;
     data['slot_id'] = slotId;
     data['landmark'] = landmark;
     data['complaint'] = complaint;
@@ -772,11 +822,13 @@ class Counts {
         this.rescheduled});
 
   Counts.fromJson(Map<String, dynamic> json) {
-    pending = json['pending'];
-    confirmed = json['confirmed'];
-    completed = json['completed'];
-    cancelled = json['cancelled'];
-    rescheduled = json['rescheduled'];
+    int? toInt(dynamic value) =>
+        value is int ? value : int.tryParse(value?.toString() ?? '');
+    pending = toInt(json['pending']);
+    confirmed = toInt(json['confirmed']);
+    completed = toInt(json['completed']);
+    cancelled = toInt(json['cancelled'] ?? json['canceled']);
+    rescheduled = toInt(json['rescheduled']);
   }
 
   Map<String, dynamic> toJson() {

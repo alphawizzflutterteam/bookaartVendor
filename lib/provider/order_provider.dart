@@ -28,6 +28,11 @@ class OrderProvider extends ChangeNotifier {
   String? get orderStatus => _orderStatus;
   BookingModel? _bookingModel;
   BookingModel? get bookingModel => _bookingModel;
+  /// Separate list for Home "New Bookings" so Bookings tab data does not flash on Home.
+  BookingModel? _homeBookingModel;
+  BookingModel? get homeBookingModel => _homeBookingModel;
+  Counts? _serviceStatistics;
+  Counts? get serviceStatistics => _serviceStatistics;
   OrderModel? _orderModel;
   OrderModel? get orderModel => _orderModel;
 
@@ -101,6 +106,17 @@ class OrderProvider extends ChangeNotifier {
     return apiResponse;
   }
 
+  Future<void> getServiceStatistics() async {
+    ApiResponse apiResponse = await orderRepo!.getServiceStatistics();
+    if (apiResponse.response != null &&
+        apiResponse.response!.statusCode == 200 &&
+        apiResponse.response!.data is Map) {
+      _serviceStatistics = Counts.fromJson(
+          Map<String, dynamic>.from(apiResponse.response!.data));
+      notifyListeners();
+    }
+  }
+
   Future<ApiResponse> updateBookingStatus(
       int? id, String? status, BuildContext context, String? type) async {
     _isLoading = true;
@@ -115,6 +131,8 @@ class OrderProvider extends ChangeNotifier {
           type ?? 'all',
           formatDate(bookingStartDate.toString()),
           formatDate(endDate.toString()));
+      getHomePendingBookings();
+      getServiceStatistics();
       _isLoading = false;
       Map map = apiResponse.response!.data;
       String? message = map['message'];
@@ -222,6 +240,23 @@ class OrderProvider extends ChangeNotifier {
       // }
     } else {
       ApiChecker.checkApi(apiResponse);
+    }
+    notifyListeners();
+  }
+
+  /// Loads pending bookings into [homeBookingModel] only (does not touch Bookings tab list).
+  Future<void> getHomePendingBookings({bool reload = false}) async {
+    if (reload) {
+      _homeBookingModel = null;
+      notifyListeners();
+    }
+    ApiResponse apiResponse =
+        await orderRepo!.getBookingList(1, '0', '', '');
+    if (apiResponse.response != null &&
+        apiResponse.response!.statusCode == 200) {
+      _homeBookingModel = BookingModel.fromJson(apiResponse.response!.data);
+    } else {
+      ApiChecker.checkApi(apiResponse, silent: true);
     }
     notifyListeners();
   }

@@ -102,11 +102,12 @@ class _NavBarScreenState extends State<NavBarScreen> {
               ),
               customBottomItem(
                 tap: () {
-                  showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (con) => const MenuBottomSheet());
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ProfileMenuScreen(),
+                    ),
+                  );
                 },
                 icon:
                     menuController.currentTab == 3 ? Images.menu : Images.menu,

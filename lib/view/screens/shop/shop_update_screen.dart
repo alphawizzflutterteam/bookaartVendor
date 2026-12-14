@@ -204,6 +204,7 @@ class ShopUpdateScreenState extends State<ShopUpdateScreen> {
                                     height: Dimensions.paddingSizeSmall),
                                 CustomTextField(
                                   border: true,
+                                  isNameField: true,
                                   isDescription: true,
                                   textInputType: TextInputType.name,
                                   focusNode: _sNameFocus,

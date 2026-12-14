@@ -11,7 +11,7 @@ import '../../../../utill/styles.dart';
 import '../../../base/custom_button.dart';
 import '../../../base/custom_snackbar.dart';
 import '../../../base/textfeild/lable_textfeild.dart';
-import '../registration_screen.dart';
+import '../registration_phone_screen.dart';
 
 class SigninWithMobile extends StatefulWidget {
   const SigninWithMobile({Key? key}) : super(key: key);
@@ -130,7 +130,7 @@ class SigninWithMobileState extends State<SigninWithMobile> {
                 child: InkWell(
                   onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const RegistrationScreen()));
+                        builder: (_) => const RegistrationPhoneScreen()));
                   },
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -140,7 +140,8 @@ class SigninWithMobileState extends State<SigninWithMobile> {
                         style: const TextStyle(color: Colors.black),
                       ),
                       const SizedBox(width: Dimensions.paddingSizeSmall),
-                      Text('SignUp',
+                      Text(
+                        getTranslated('signup', context) ?? 'Sign Up',
                           style: robotoTitleRegular.copyWith(
                               color: Theme.of(context).primaryColor,
                               decoration: TextDecoration.underline)),

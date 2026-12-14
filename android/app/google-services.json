@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "658035073347",
-    "project_id": "townway-33689",
-    "storage_bucket": "townway-33689.firebasestorage.app"
+    "project_number": "782529680636",
+    "project_id": "bookaart-a0da6",
+    "storage_bucket": "bookaart-a0da6.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:658035073347:android:1dd1fee9a2c3ba093a4ff6",
+        "mobilesdk_app_id": "1:782529680636:android:4a67f77eda724b9389b379",
         "android_client_info": {
-          "package_name": "com.townway"
+          "package_name": "com.bookaart.main"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCGpL4rxFIUXMSg-Ouf4a6h6JO-o8wE88c"
+          "current_key": "AIzaSyAPGfwzTEB4F7bLRtznqD_-AssAq9JiKMc"
         }
       ],
       "services": {
@@ -26,45 +26,7 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:658035073347:android:17b4686033c8edb93a4ff6",
-        "android_client_info": {
-          "package_name": "com.townway.admin"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCGpL4rxFIUXMSg-Ouf4a6h6JO-o8wE88c"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:658035073347:android:e9e31771b76d2ba03a4ff6",
-        "android_client_info": {
-          "package_name": "com.glowdrop.delivery"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCGpL4rxFIUXMSg-Ouf4a6h6JO-o8wE88c"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:658035073347:android:1bf170d9aedd2ca03a4ff6",
+        "mobilesdk_app_id": "1:782529680636:android:4d4337d02c4db2ca89b379",
         "android_client_info": {
           "package_name": "com.bookartvendor.app"
         }
@@ -72,26 +34,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCGpL4rxFIUXMSg-Ouf4a6h6JO-o8wE88c"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:658035073347:android:4cf896ae2f9946b93a4ff6",
-        "android_client_info": {
-          "package_name": "com.bookartvendor.app"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCGpL4rxFIUXMSg-Ouf4a6h6JO-o8wE88c"
+          "current_key": "AIzaSyAPGfwzTEB4F7bLRtznqD_-AssAq9JiKMc"
         }
       ],
       "services": {

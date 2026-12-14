@@ -74,6 +74,15 @@ class SellerProvider extends ChangeNotifier {
   int? get selectedSellerSubCateId => _selectedSellerSubCateId;
   int? get selectedSellerCateId => _selectedSellerCateId;
 
+  /// Multi-select subcategories for signup (max 3).
+  static const int maxSellerSubCategories = 3;
+  List<int> _selectedSellerSubCateIds = [];
+  List<int> get selectedSellerSubCateIds =>
+      List<int>.unmodifiable(_selectedSellerSubCateIds);
+
+  String get selectedSellerSubCateIdsCsv =>
+      _selectedSellerSubCateIds.join(',');
+
   List<int> _selectedColor = [];
   List<int> get selectedColor => _selectedColor;
 
@@ -156,21 +165,34 @@ class SellerProvider extends ChangeNotifier {
   List<ManageServiceModel>? _manageServiceList;
   List<ManageServiceModel>? get manageServiceList => _manageServiceList;
 
-  void pickServiceImage(
+  Future<void> pickServiceImage(
     bool image,
     bool serviceThumbnail,
-    bool isRemove,
-  ) async {
+    bool isRemove, {
+    ImageSource source = ImageSource.gallery,
+  }) async {
     if (isRemove) {
-      _serviceImage = null;
-      _serviceThumbnail = null;
-    } else {
       if (image) {
-        _serviceImage =
-            await ImagePicker().pickImage(source: ImageSource.gallery);
+        _serviceImage = null;
       } else if (serviceThumbnail) {
-        _serviceThumbnail =
-            await ImagePicker().pickImage(source: ImageSource.gallery);
+        _serviceThumbnail = null;
+      } else {
+        _serviceImage = null;
+        _serviceThumbnail = null;
+      }
+    } else {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 80,
+      );
+      if (picked == null) {
+        notifyListeners();
+        return;
+      }
+      if (image) {
+        _serviceImage = picked;
+      } else if (serviceThumbnail) {
+        _serviceThumbnail = picked;
       }
     }
 
@@ -556,6 +578,8 @@ class SellerProvider extends ChangeNotifier {
     _selectedSellerCateId = _sellerCategoryList?[selectedIndex].id;
 
     _selectedSellerSubCate = null;
+    _selectedSellerSubCateId = null;
+    _selectedSellerSubCateIds = [];
 
     _sellerSubCategoryList = _sellerCategoryList?[selectedIndex].childes ?? [];
 
@@ -564,35 +588,62 @@ class SellerProvider extends ChangeNotifier {
         (element) {
           if (element.id == id) {
             _selectedSellerSubCate = element.name;
+            _selectedSellerSubCateId = element.id;
+            if (element.id != null) {
+              _selectedSellerSubCateIds = [element.id!];
+            }
           }
         },
       );
     }
 
     notifyListeners();
-    // _subSubCategoryIndex = 0;
-    // if (_subCategoryIndex != 0) {
-    //   _subSubCategoryList = [];
-    //   _subSubCategoryList!
-    //       .addAll(subCategoryList![_subCategoryIndex! - 1].subSubCategories!);
-    // }
-    // if (notify) {
-    //   _subSubCategoryIds = [];
-    //   _subSubCategoryIds.add(0);
-    //   _subSubCategoryIndex = 0;
-    //   if (_subSubCategoryList!.isNotEmpty) {
-    //     for (var element in _subSubCategoryList!) {
-    //       _subSubCategoryIds.add(element.id);
-    //     }
-    //   }
-    //   notifyListeners();
-    // }
   }
 
   Future<void> selectSellerSubCategory(int selectedIndex) async {
     _selectedSellerSubCate = sellerSubCategoryList?[selectedIndex].name;
     _selectedSellerSubCateId = sellerSubCategoryList?[selectedIndex].id;
+    if (_selectedSellerSubCateId != null) {
+      _selectedSellerSubCateIds = [_selectedSellerSubCateId!];
+    }
 
+    notifyListeners();
+  }
+
+  /// Toggle a subcategory for multi-select. Returns false if max limit reached.
+  bool toggleSellerSubCategoryId(int id, {String? name}) {
+    if (_selectedSellerSubCateIds.contains(id)) {
+      _selectedSellerSubCateIds =
+          _selectedSellerSubCateIds.where((e) => e != id).toList();
+    } else {
+      if (_selectedSellerSubCateIds.length >= maxSellerSubCategories) {
+        return false;
+      }
+      _selectedSellerSubCateIds = [..._selectedSellerSubCateIds, id];
+    }
+
+    if (_selectedSellerSubCateIds.isEmpty) {
+      _selectedSellerSubCateId = null;
+      _selectedSellerSubCate = null;
+    } else {
+      _selectedSellerSubCateId = _selectedSellerSubCateIds.first;
+      String? firstName = name;
+      for (final item in sellerSubCategoryList ?? []) {
+        if (item.id == _selectedSellerSubCateId) {
+          firstName = item.name;
+          break;
+        }
+      }
+      _selectedSellerSubCate = firstName;
+    }
+    notifyListeners();
+    return true;
+  }
+
+  void clearSelectedSellerSubCategories() {
+    _selectedSellerSubCateIds = [];
+    _selectedSellerSubCateId = null;
+    _selectedSellerSubCate = null;
     notifyListeners();
   }
 
@@ -640,7 +691,8 @@ class SellerProvider extends ChangeNotifier {
     notifyListeners();
     ApiResponse response = await shopRepo!
         .addservice(_serviceImage, _serviceThumbnail, serviceModel, id: id);
-    if (response.response!.statusCode == 200) {
+    final statusCode = response.response?.statusCode ?? 0;
+    if (statusCode >= 200 && statusCode < 300) {
       _isLoading = false;
       serviceName.clear();
       serviceDescription.clear();
@@ -662,9 +714,17 @@ class SellerProvider extends ChangeNotifier {
           isError: false);
     } else {
       _isLoading = false;
-      Map map = response.response!.data;
-      String? message = map['message'];
-      showCustomSnackBar(message, Get.context!);
+      String? message;
+      final data = response.response?.data;
+      if (data is Map) {
+        message = data['message']?.toString();
+      } else if (data is String && data.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(data);
+          if (decoded is Map) message = decoded['message']?.toString();
+        } catch (_) {}
+      }
+      showCustomSnackBar(message ?? 'Something went wrong', Get.context!);
     }
     _isLoading = false;
     notifyListeners();

@@ -1,24 +1,19 @@
 class MessageBody {
-  String? _userId;
-  String? _message;
+  final int? userId;
+  final String? message;
+  final String messageType;
 
-  MessageBody({String? sellerId, String? message}) {
-    _userId = sellerId;
-    _message = message;
-  }
-
-  String? get userId => _userId;
-  String? get message => _message;
-
-  MessageBody.fromJson(Map<String, dynamic> json) {
-    _userId = json['id'];
-    _message = json['message'];
-  }
+  MessageBody({
+    required this.userId,
+    this.message,
+    this.messageType = 'text',
+  });
 
   Map<String, dynamic> toJson() {
-    final Map<String, dynamic> data = <String, dynamic>{};
-    data['id'] = _userId;
-    data['message'] = _message;
-    return data;
+    return {
+      'user_id': userId,
+      'message_type': messageType,
+      if (message != null && message!.isNotEmpty) 'message': message,
+    };
   }
 }

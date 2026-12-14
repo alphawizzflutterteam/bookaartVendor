@@ -1,17 +1,13 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:developer';
 import 'package:flutter/material.dart';
-import 'package:flutter_html/flutter_html.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sixvalley_vendor_app/data/model/response/plan_history_model.dart';
+import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
 import 'package:sixvalley_vendor_app/utill/app_constants.dart';
-import 'package:sixvalley_vendor_app/utill/color_resources.dart';
 
-import '../../../localization/language_constrants.dart';
-import '../../base/custom_app_bar.dart';
-import '../Service/colors.dart';
 import 'app_token_data.dart';
 
 class PlanHistoryPage extends StatefulWidget {
@@ -21,11 +17,13 @@ class PlanHistoryPage extends StatefulWidget {
   State<PlanHistoryPage> createState() => _PlanHistoryPageState();
 }
 
-class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProviderStateMixin  {
-  var planStatus;
+class _PlanHistoryPageState extends State<PlanHistoryPage>
+    with SingleTickerProviderStateMixin {
+  static const Color _purple = Color(0xFF6236B8);
+  static const Color _orange = Color(0xFFFF8A00);
+  static const Color _orangeDark = Color(0xFFB74F00);
 
   PlanhistoryModel? planHistoryModel;
-
   bool isLoading = true;
   late TabController _tabController;
 
@@ -57,97 +55,169 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
     }
   }
 
+  List<String> _parseBenefits(String? html) {
+    if (html == null || html.isEmpty) return [];
+
+    String clean(String raw) {
+      final withoutTags = raw.replaceAll(RegExp(r'<[^>]*>'), '');
+      return _decodeHtmlEntities(withoutTags).trim();
+    }
+
+    final liRegex = RegExp(r'<li[^>]*>(.*?)</li>', dotAll: true);
+    final matches = liRegex.allMatches(html);
+    if (matches.isNotEmpty) {
+      return matches
+          .map((m) => clean(m.group(1) ?? ''))
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    // Split on line breaks and closing block tags first, then clean each line,
+    // so paragraphs stay as separate points instead of one joined line.
+    final text = html
+        .replaceAll(
+            RegExp(r'<br\s*/?>|</(p|div|h[1-6])\s*>', caseSensitive: false),
+            '\n')
+        .replaceAll(RegExp(r'<[^>]*>'), '');
+    return text
+        .split('\n')
+        .map((s) => _decodeHtmlEntities(s))
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
+  String _decodeHtmlEntities(String input) {
+    return input
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&apos;', "'")
+        .replaceAllMapped(RegExp(r'&#(\d+);'), (match) {
+          final code = int.tryParse(match.group(1) ?? '');
+          return code == null ? match.group(0)! : String.fromCharCode(code);
+        })
+        .replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'), (match) {
+          final code = int.tryParse(match.group(1) ?? '', radix: 16);
+          return code == null ? match.group(0)! : String.fromCharCode(code);
+        });
+  }
+
+  int _resolveDiscountAmount(Plan? plan) {
+    // "Plan Discount Amount" is the final (discounted) price, so the saving is
+    // amount − discount price.
+    final amount = plan?.amount ?? 0;
+    final discountPrice = plan?.discountAmount ?? 0;
+    if (discountPrice > 0 && discountPrice < amount) {
+      return amount - discountPrice;
+    }
+
+    final histories = planHistoryModel?.data?.planHistory ?? [];
+    if (histories.isNotEmpty && amount > 0) {
+      final paid =
+          double.tryParse(histories.first.amount?.toString() ?? '')?.round() ??
+              0;
+      if (paid > 0 && paid < amount) {
+        return amount - paid;
+      }
+    }
+    return 0;
+  }
+
+  String _formatHistoryDate(DateTime? date) {
+    if (date == null) return '-';
+    return DateFormat('MMM dd, yyyy • hh:mm a').format(date);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: /*AppBar(
-          elevation: 0,
-          backgroundColor: Colors.white,
-          title: const Text(
-            'My Plan & History',
-            style: TextStyle(
-              color: Colors.black87,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          bottom: TabBar(
-            controller: _tabController,
-            labelColor: Theme.of(context).primaryColor,
-            unselectedLabelColor: Colors.grey,
-            indicatorColor: Theme.of(context).primaryColor,
-            indicatorWeight: 3,
-            tabs: const [
-              Tab(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.card_membership, size: 18),
-                    SizedBox(width: 8),
-                    Text('Active Plan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              ),
-              Tab(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.history, size: 18),
-                    SizedBox(width: 8),
-                    Text('History', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),*/CustomAppBar(
-          title: getTranslated('Purchase_Plan_History', context),
-          isBackButtonExist: true,
-          height: 90,
-          bottom: TabBar(
-            controller: _tabController,
-            labelColor: ColorResources.white,
-            unselectedLabelColor: Colors.grey,
-            indicatorColor: Theme.of(context).primaryColor,
-            indicatorWeight: 3,
-            tabs: const [
-              Tab(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.card_membership, size: 18),
-                    SizedBox(width: 8),
-                    Text('Active Plan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              ),
-              Tab(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.history, size: 18),
-                    SizedBox(width: 8),
-                    Text('History', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              ),
-            ],
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF1A1A1A)),
+        ),
+        title: Text(
+          getTranslated('subscriptions', context) ?? 'Subscriptions',
+          style: const TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        body: isLoading
-            ? Center(child: CircularProgressIndicator(),)
-            : TabBarView(
-          controller: _tabController,
-          children: [
-            planHistoryModel?.data != null ? _buildActivePlanTab() : SizedBox(),
-            planHistoryModel?.data?.planHistory != null ? _buildHistoryTab() : SizedBox(),
-          ],
-        )
-
-
-
-
-
+      ),
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator(color: _purple))
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3F0FA),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: TabBar(
+                      controller: _tabController,
+                      indicator: BoxDecoration(
+                        color: _purple,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      dividerColor: Colors.transparent,
+                      labelColor: Colors.white,
+                      unselectedLabelColor: const Color(0xFF757575),
+                      labelStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      unselectedLabelStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      tabs: [
+                        Tab(
+                          text: getTranslated('active_plan', context) ??
+                              'Active Plan',
+                        ),
+                        Tab(
+                          text: getTranslated('history', context) ?? 'History',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      planHistoryModel?.data != null
+                          ? _buildActivePlanTab()
+                          : Center(
+                              child: Text(
+                                getTranslated('no_active_plan', context) ??
+                                    'No active plan',
+                              ),
+                            ),
+                      planHistoryModel?.data?.planHistory != null
+                          ? _buildHistoryTab()
+                          : Center(
+                              child: Text(
+                                getTranslated('no_history_found', context) ??
+                                    'No history',
+                              ),
+                            ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
     );
   }
 
@@ -180,7 +250,7 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
                     SizedBox(
                       height: 5.0,
                     ),
-                    Text("₹ ${planHistory.plan!.amount}"),
+                    Text("â‚¹ ${planHistory.plan!.amount}"),
                   ],
                 ),
               ),
@@ -236,9 +306,10 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
   }
 
   Widget _buildActivePlanTab() {
-    final daysRemaining = getDaysRemaining(planHistoryModel?.data?.expireDate.toString() ?? '');
-    final finalPrice = (planHistoryModel?.data?.activePlan?.amount ?? 0) - (planHistoryModel?.data?.activePlan?.discountAmount ?? 0);
-    final activePlan = planHistoryModel?.data?.activePlan ;
+    final activePlan = planHistoryModel?.data?.activePlan;
+    final originalPrice = activePlan?.amount ?? 0;
+    final discountAmount = _resolveDiscountAmount(activePlan);
+    final finalPrice = (originalPrice - discountAmount).clamp(0, originalPrice);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -248,15 +319,15 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
           // Active Plan Card
           Container(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Theme.of(context).primaryColor.withValues(alpha: 0.6), Theme.of(context).primaryColor],
+              gradient: const LinearGradient(
+                colors: [_orange, _orangeDark],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: Theme.of(context).primaryColor.withOpacity(0.3),
+                  color: _orange.withValues(alpha: 0.35),
                   blurRadius: 15,
                   offset: const Offset(0, 8),
                 ),
@@ -355,44 +426,6 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.access_time, color: Colors.white, size: 20),
-                            const SizedBox(width: 10),
-                            Text(
-                              '$daysRemaining days remaining',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                '${planHistoryModel?.data?.activePlan?.days ?? 0} days',
-                                style: TextStyle(
-                                  color: Theme.of(context).primaryColor,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -427,10 +460,12 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
                   ),
                 ),
                 const SizedBox(height: 16),
-                _buildDetailRow('Original Price', '₹${activePlan!.amount.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}'),
-                _buildDetailRow('Discount', '- ₹${activePlan.discountAmount.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}', isDiscount: true),
+                _buildDetailRow('Original Price', '₹$originalPrice'),
+                _buildDetailRow('Discount', '- ₹$discountAmount',
+                    isDiscount: true),
                 const Divider(height: 24),
-                _buildDetailRow('Final Price', '₹${finalPrice.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}', isBold: true),
+                _buildDetailRow('Final Price', '₹$finalPrice',
+                    isBold: true, isFinal: true),
                 const SizedBox(height: 16),
                /* Container(
                   padding: const EdgeInsets.all(16),
@@ -459,7 +494,7 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '₹50,000 business return in 1 year',
+                              'â‚¹50,000 business return in 1 year',
                               style: TextStyle(
                                 color: Colors.amber.shade800,
                                 fontSize: 11,
@@ -502,13 +537,40 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
                   ),
                 ),
                 const SizedBox(height: 16),
-                Html(data: activePlan.description, style: {
-                  "h1": Style(fontSize: FontSize(22), fontWeight: FontWeight.bold),
-                  "h3": Style(fontSize: FontSize(18), fontWeight: FontWeight.w600),
-                  "p": Style(fontSize: FontSize(14)),
-                  "li": Style(fontSize: FontSize(14)),
-                  "hr": Style(margin: Margins.symmetric(vertical: 16)),
-                },),
+                ..._parseBenefits(activePlan?.description).map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF0E8),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.check,
+                            size: 16,
+                            color: _orange,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            item,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFF4A4A4A),
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -526,7 +588,7 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
           Icon(Icons.history, size: 80, color: Colors.grey[300]),
           const SizedBox(height: 16),
           Text(
-            'No History Found',
+            getTranslated('no_history_found', context) ?? 'No History Found',
             style: TextStyle(
               fontSize: 18,
               color: Colors.grey[600],
@@ -537,7 +599,7 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
       ),
     )
         : ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       itemCount: planHistoryModel?.data?.planHistory?.length ?? 0,
       itemBuilder: (context, index) {
         final history = planHistoryModel?.data?.planHistory?[index];
@@ -548,105 +610,125 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
 
   Widget _buildHistoryCard(PlanHistory? history) {
     final isSuccess = history?.status?.toLowerCase() == 'success';
+    final txnId = history?.transactionId ?? '';
+    final paymentLabel =
+        (history?.remark ?? '').toLowerCase().contains('razorpay')
+            ? 'Razorpay'
+            : (history?.remark?.isNotEmpty == true
+                ? history!.remark!
+                : 'Razorpay');
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 10,
-            offset: const Offset(0, 2),
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isSuccess ? Colors.green.shade50 : Colors.red.shade50,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isSuccess ? Colors.green.shade100 : Colors.red.shade100,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    isSuccess ? Icons.check_circle : Icons.cancel,
-                    color: isSuccess ? Colors.green.shade700 : Colors.red.shade700,
-                    size: 24,
-                  ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF0E8),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        history?.plan?.title ?? '',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
+                child: const Icon(Icons.bolt, color: _orange, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            history?.plan?.title ?? '',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1A1A1A),
+                            ),
+                          ),
                         ),
+                        if (isSuccess)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE8F5E9),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text(
+                              'SUCCESS',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF2E7D32),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _formatHistoryDate(history?.createdAt),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF9E9E9E),
                       ),
+                    ),
+                    if (txnId.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
-                        formatDate(history?.createdAt.toString() ?? ''),
-                        style: TextStyle(
+                        'ID: #$txnId',
+                        style: const TextStyle(
                           fontSize: 12,
-                          color: Colors.grey[600],
+                          color: Color(0xFF9E9E9E),
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isSuccess ? Colors.green.shade100 : Colors.red.shade100,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    history?.status ?? '',
-                    style: TextStyle(
-                      color: isSuccess ? Colors.green.shade700 : Colors.red.shade700,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-
-          // Details
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                _buildHistoryDetailRow('Transaction ID', history?.transactionId ?? ''),
-                const SizedBox(height: 12),
-                _buildHistoryDetailRow('Amount', '₹${history?.amount ?? ''}'),
-                const SizedBox(height: 12),
-                _buildHistoryDetailRow('Expire Date', formatDate(history?.expireDate.toString() ?? '')),
-                if (history?.remark?.isNotEmpty ?? false) ...[
-                  const SizedBox(height: 12),
-                  _buildHistoryDetailRow('Remark', history?.remark ?? ''),
-                ],
-              ],
-            ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Text(
+                '\u20B9${history?.amount ?? '0'}',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1A1A1A),
+                ),
+              ),
+              const Spacer(),
+              const Icon(Icons.account_balance_wallet_outlined,
+                  size: 16, color: Color(0xFF9E9E9E)),
+              const SizedBox(width: 4),
+              Text(
+                paymentLabel,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF9E9E9E),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -678,7 +760,8 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
     );
   }
 
-  Widget _buildDetailRow(String label, String value, {bool isDiscount = false, bool isBold = false}) {
+  Widget _buildDetailRow(String label, String value,
+      {bool isDiscount = false, bool isBold = false, bool isFinal = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -687,17 +770,21 @@ class _PlanHistoryPageState extends State<PlanHistoryPage>with SingleTickerProvi
           Text(
             label,
             style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[600],
-              fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+              fontSize: isFinal ? 15 : 14,
+              color: isFinal ? const Color(0xFF1A1A1A) : const Color(0xFF757575),
+              fontWeight: isBold ? FontWeight.w700 : FontWeight.normal,
             ),
           ),
           Text(
             value,
             style: TextStyle(
-              fontSize: 14,
-              color: isDiscount ? Colors.red : (isBold ? Colors.black87 : Colors.grey[800]),
-              fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+              fontSize: isFinal ? 20 : 14,
+              color: isDiscount
+                  ? const Color(0xFFE53935)
+                  : (isFinal
+                      ? const Color(0xFF6D4C41)
+                      : const Color(0xFF424242)),
+              fontWeight: isBold ? FontWeight.w700 : FontWeight.w600,
             ),
           ),
         ],

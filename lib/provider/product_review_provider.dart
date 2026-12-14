@@ -53,11 +53,12 @@ class ProductReviewProvider extends ChangeNotifier{
     if (apiResponse.response != null && apiResponse.response!.statusCode == 200) {
       _isLoading = false;
       _reviewList = [];
-        RattingModel reviewModel = RattingModel.fromJson(apiResponse.response!.data);
-        _reviewList.addAll(reviewModel.reviews!);
-        for(Reviews review in _reviewList){
-          _isOn.add(review.status == 1? true:false);
-        }
+      _isOn.clear();
+      RattingModel reviewModel = RattingModel.fromJson(apiResponse.response!.data);
+      _reviewList.addAll(reviewModel.reviews!);
+      for(Reviews review in _reviewList){
+        _isOn.add(review.status == 1? true:false);
+      }
     }else{
       _isLoading = false;
       ApiChecker.checkApi(apiResponse);
@@ -71,6 +72,7 @@ class ProductReviewProvider extends ChangeNotifier{
       Navigator.pop(Get.context!);
       _isLoading = false;
       _reviewList = [];
+      _isOn.clear();
       RattingModel reviewModel = RattingModel.fromJson(apiResponse.response!.data);
       _reviewList.addAll(reviewModel.reviews!);
       for(Reviews review in _reviewList){
@@ -91,6 +93,7 @@ class ProductReviewProvider extends ChangeNotifier{
     if (apiResponse.response != null && apiResponse.response!.statusCode == 200) {
       _isLoading = false;
       _reviewList = [];
+      _isOn.clear();
       RattingModel reviewModel = RattingModel.fromJson(apiResponse.response!.data);
       _reviewList.addAll(reviewModel.reviews!);
       for(Reviews review in _reviewList){

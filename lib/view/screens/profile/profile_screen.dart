@@ -1,33 +1,29 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 
+import 'package:dotted_border/dotted_border.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-// import 'package:google_maps_place_picker_mb/google_maps_place_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
-import 'package:map_location_picker/map_location_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:sixvalley_vendor_app/data/model/body/seller_body.dart';
 import 'package:sixvalley_vendor_app/data/model/response/seller_info.dart';
+import 'package:sixvalley_vendor_app/helper/time_picker_helper.dart';
 import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
 import 'package:sixvalley_vendor_app/provider/auth_provider.dart';
 import 'package:sixvalley_vendor_app/provider/bank_info_provider.dart';
 import 'package:sixvalley_vendor_app/provider/profile_provider.dart';
 import 'package:sixvalley_vendor_app/provider/splash_provider.dart';
-import 'package:sixvalley_vendor_app/utill/color_resources.dart';
-import 'package:sixvalley_vendor_app/utill/dimensions.dart';
-import 'package:sixvalley_vendor_app/utill/styles.dart';
-import 'package:sixvalley_vendor_app/view/base/custom_app_bar.dart';
-import 'package:sixvalley_vendor_app/view/base/custom_button.dart';
+import 'package:sixvalley_vendor_app/utill/app_constants.dart';
 import 'package:sixvalley_vendor_app/view/base/custom_image.dart';
 import 'package:sixvalley_vendor_app/view/base/custom_snackbar.dart';
-import 'package:sixvalley_vendor_app/view/base/textfeild/custom_text_feild.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:sixvalley_vendor_app/view/base/textfeild/lable_textfeild.dart';
+import 'package:sixvalley_vendor_app/view/screens/profile/widget/work_video_thumb.dart';
 
 import '../../../provider/shop_provider.dart';
-import '../../../widgets/app_dropdown.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -45,6 +41,7 @@ class ProfileScreenState extends State<ProfileScreen> {
 
   final TextEditingController _firstNameController = TextEditingController();
   final TextEditingController _lastNameController = TextEditingController();
+  final TextEditingController _fullNameController = TextEditingController();
   final TextEditingController _discriptionController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -56,6 +53,46 @@ class ProfileScreenState extends State<ProfileScreen> {
   TextEditingController zipCodeController = TextEditingController();
   TextEditingController stateController = TextEditingController();
   TextEditingController areaController = TextEditingController();
+  TextEditingController facebookController = TextEditingController();
+  TextEditingController instagramController = TextEditingController();
+  TextEditingController youtubeController = TextEditingController();
+  TextEditingController websiteController = TextEditingController();
+
+  String? _selectedGender;
+  static const List<String> _genderOptions = ['male', 'female', 'other'];
+  static const Map<String, String> _genderLabels = {
+    'male': 'Male',
+    'female': 'Female',
+    'other': 'Other',
+  };
+
+  static const Color _purple = Color(0xFF6236B8);
+  static const Color _orange = Color(0xFFE67E22);
+  static const List<String> _videoExtensions = [
+    'mp4',
+    'mov',
+    'avi',
+    'mkv',
+    'webm',
+    '3gp',
+  ];
+  static const List<String> _workImageExtensions = [
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'gif',
+  ];
+  static const List<String> _certificateExtensions = [
+    'pdf',
+    'jpg',
+    'jpeg',
+    'png',
+  ];
+
+  TimeOfDay? _slotFrom;
+  TimeOfDay? _slotTo;
+  bool _availabilityLoaded = false;
 
   File? file;
   final picker = ImagePicker();
@@ -101,39 +138,58 @@ class ProfileScreenState extends State<ProfileScreen> {
 
   List<File> imageFiles = [];
   List<File> pdfFiles = [];
+  List<String> existingWorkImages = [];
+  List<String> existingCertificates = [];
+  bool _existingPortfolioLoaded = false;
+  bool _socialLinksLoaded = false;
+  bool _basicFieldsLoaded = false;
 
   List<File> multipleFiles = [];
+
+  bool _isVideoPath(String path) {
+    final clean = path.toLowerCase().split('?').first;
+    return _videoExtensions.any((ext) => clean.endsWith('.$ext'));
+  }
+
   Future<void> pickMultipleImages() async {
     FilePickerResult? result = await FilePicker.platform.pickFiles(
       allowMultiple: true,
-      type: FileType.image,
+      type: FileType.custom,
+      allowedExtensions: _workImageExtensions,
     );
 
-    if (result != null) {
-      setState(() {
-        imageFiles.addAll(
-          result.paths.map((path) => File(path!)).toList(),
-        );
-      });
-    }
+    if (result == null) return;
+
+    final images = result.paths
+        .whereType<String>()
+        .where((path) => !_isVideoPath(path))
+        .map((path) => File(path))
+        .toList();
+
+    setState(() => imageFiles.addAll(images));
   }
 
   Future<void> pickPdf() async {
     FilePickerResult? result = await FilePicker.platform.pickFiles(
-      allowMultiple: false,
+      allowMultiple: true,
       type: FileType.custom,
-      allowedExtensions: ['pdf'],
+      allowedExtensions: _certificateExtensions,
     );
 
     if (result != null) {
       setState(() {
-        pdfFiles.add(File(result.files.single.path!));
+        pdfFiles.addAll(
+          result.paths.whereType<String>().map((path) => File(path)),
+        );
       });
     }
   }
 
   DateTime selectedDate = DateTime.now();
   TimeOfDay? selectedTime;
+
+  /// Multi-select weekdays for availability (yyyy-MM-dd keys).
+  final Set<String> selectedDateKeys = {};
 
   List<DateTime> getCurrentWeekDates() {
     DateTime now = DateTime.now();
@@ -146,34 +202,21 @@ class ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> pickTime() async {
-    TimeOfDay? from = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.now(),
-    );
-    if (from == null) return;
-
-    TimeOfDay? to = await showTimePicker(
-      context: context,
-      initialTime: from.replacing(hour: from.hour + 1),
-    );
-    if (to == null) return;
-
-    final fromMin = from.hour * 60 + from.minute;
-    final toMin = to.hour * 60 + to.minute;
-
-    if (toMin <= fromMin) {
-      to = TimeOfDay(
-          hour: from.hour + 1 > 23 ? 23 : from.hour + 1, minute: from.minute);
-    }
-
-    setState(() {
-      dateTimeSlots.putIfAbsent(selectedDateKey, () => []);
-      dateTimeSlots[selectedDateKey]!.add(TimeRange(from: from, to: to!));
-    });
-  }
-
   _updateUserAccount() async {
+    // Split edited full name into first/last name.
+    final fullName =
+        _fullNameController.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (fullName.isEmpty) {
+      showCustomSnackBar(
+          getTranslated('enter_full_name', context) ?? 'Enter Full Name',
+          context);
+      return;
+    }
+    final parts = fullName.split(' ');
+    _firstNameController.text = parts.first;
+    _lastNameController.text =
+        parts.length > 1 ? parts.sublist(1).join(' ') : '.';
+
     String firstName = _firstNameController.text.trim();
     String lastName = _lastNameController.text.trim();
     String phoneNumber = _phoneController.text.trim();
@@ -189,8 +232,25 @@ class ProfileScreenState extends State<ProfileScreen> {
     } else if (lastName.isEmpty) {
       showCustomSnackBar(getTranslated('enter_last_name', context), context);
       return;
+    } else if (_selectedGender == null || _selectedGender!.trim().isEmpty) {
+      showCustomSnackBar(
+        getTranslated('select_gender', context) ?? 'Please select gender',
+        context,
+      );
+      return;
     } else if (phoneNumber.isEmpty) {
       showCustomSnackBar(getTranslated('enter_phone_number', context), context);
+      return;
+    } else if (description.isEmpty) {
+      showCustomSnackBar(
+          getTranslated('enter_about', context) ?? 'Please enter About',
+          context);
+      return;
+    } else if (description.length < AppConstants.aboutMinLength) {
+      showCustomSnackBar(
+          getTranslated('about_min_length', context) ??
+              'About must be at least 10 characters',
+          context);
       return;
     } else if ((password0.isNotEmpty && password0.length < 6) ||
         (confirmPassword.isNotEmpty && confirmPassword.length < 6)) {
@@ -203,15 +263,10 @@ class ProfileScreenState extends State<ProfileScreen> {
       return;
     }
 
-    // ✅ Time Slot validation
-    if (dateTimeSlots.isEmpty ||
-        dateTimeSlots.values.every((slots) => slots.isEmpty)) {
-      showCustomSnackBar("Please select From & To time slots.", context);
-      return;
-    }
+    // Availability & social links are optional.
 
-    // ✅ Upload Work validation
-    if (imageFiles.isEmpty) {
+    // Upload Work validation
+    if (imageFiles.isEmpty && existingWorkImages.isEmpty) {
       showCustomSnackBar("Please upload at least one work image.", context);
       return;
     }
@@ -221,6 +276,7 @@ class ProfileScreenState extends State<ProfileScreen> {
         Provider.of<ProfileProvider>(context, listen: false).userInfoModel!;
     updateUserInfoModel.fName = firstName;
     updateUserInfoModel.lName = lastName;
+    updateUserInfoModel.gender = _selectedGender;
     updateUserInfoModel.phone = phoneNumber;
     updateUserInfoModel.description = description;
     updateUserInfoModel.type = type;
@@ -235,6 +291,10 @@ class ProfileScreenState extends State<ProfileScreen> {
     updateUserInfoModel.sellerSubCategoryId =
         Provider.of<SellerProvider>(context, listen: false)
             .selectedSellerSubCateId;
+    updateUserInfoModel.sellerSubCategoryIds =
+        Provider.of<SellerProvider>(context, listen: false)
+            .selectedSellerSubCateIds
+            .toList();
 
     String password = _passwordController.text;
 
@@ -247,8 +307,9 @@ class ProfileScreenState extends State<ProfileScreen> {
       for (var slot in slots) {
         availability.add(jsonEncode({
           "date": date,
-          "from": slot.from.format(context),
-          "to": slot.to.format(context),
+          "from": AppTimeHelper.format(slot.from),
+          "to": AppTimeHelper.format(slot.to),
+          if (slot.isFullTime) "full_time": true,
         }));
       }
     });
@@ -273,21 +334,29 @@ class ProfileScreenState extends State<ProfileScreen> {
     // Call the API
     await Provider.of<ProfileProvider>(context, listen: false)
         .updateUserInfo(
-            updateUserInfoModel,
-            sellerBody,
-            file,
-            Provider.of<AuthProvider>(context, listen: false).getUserToken(),
-            password,
-            imageFiles,
-            pdfFiles,
-            availability)
+      updateUserInfoModel,
+      sellerBody,
+      file,
+      Provider.of<AuthProvider>(context, listen: false).getUserToken(),
+      password,
+      imageFiles,
+      pdfFiles,
+      availability,
+      facebook: facebookController.text.trim(),
+      twitter: '',
+      instagram: instagramController.text.trim(),
+      youtube: youtubeController.text.trim(),
+      website: websiteController.text.trim(),
+    )
         .then((response) {
       if (response.isSuccess) {
         Provider.of<ProfileProvider>(context, listen: false).getSellerInfo();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(getTranslated('updated_successfully', context)!),
             backgroundColor: Colors.green));
-        setState(() {});
+        if (mounted) {
+          Navigator.pop(context);
+        }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(response.message!), backgroundColor: Colors.red));
@@ -297,8 +366,382 @@ class ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final profile = Provider.of<ProfileProvider>(context, listen: false);
+      await profile.getSellerInfo();
+      if (!mounted) return;
+      _loadExistingPortfolio();
+      if (!_socialLinksLoaded && profile.userInfoModel != null) {
+        _loadSocialLinks(profile.userInfoModel!);
+      }
+    });
+
     ///for auto select category
     inIt();
+  }
+
+  void _loadExistingPortfolio() {
+    final user =
+        Provider.of<ProfileProvider>(context, listen: false).userInfoModel;
+    if (user == null || _existingPortfolioLoaded) return;
+
+    setState(() {
+      existingWorkImages = List<String>.from(user.file ?? []);
+      existingCertificates = List<String>.from(user.pdf ?? []);
+      _existingPortfolioLoaded = true;
+
+      if (!_availabilityLoaded) {
+        _loadAvailabilityFromUser(user);
+        _availabilityLoaded = true;
+      }
+    });
+
+    _loadSocialLinks(user);
+  }
+
+  void _loadSocialLinks(SellerModel user) {
+    if (_socialLinksLoaded) return;
+
+    String? pick(String key, {List<String> urlHints = const []}) {
+      for (final link in user.socialLinks ?? []) {
+        final name = (link.name ?? '').toLowerCase();
+        final url = (link.link ?? '').trim();
+        if (url.isEmpty) continue;
+        if (name == key || name.contains(key)) return url;
+        for (final hint in urlHints) {
+          if (url.toLowerCase().contains(hint)) return url;
+        }
+      }
+      return null;
+    }
+
+    final facebook = (user.facebook ?? '').trim().isNotEmpty
+        ? user.facebook!.trim()
+        : pick('facebook', urlHints: ['facebook.com']);
+    final instagram = (user.instagram ?? '').trim().isNotEmpty
+        ? user.instagram!.trim()
+        : pick('instagram', urlHints: ['instagram.com']);
+    final youtube = (user.youtube ?? '').trim().isNotEmpty
+        ? user.youtube!.trim()
+        : pick('youtube', urlHints: ['youtube.com', 'youtu.be']);
+    final website = (user.website ?? '').trim().isNotEmpty
+        ? user.website!.trim()
+        : pick('website', urlHints: const []);
+
+    if (facebook != null && facebook.isNotEmpty) {
+      facebookController.text = facebook;
+    }
+    if (instagram != null && instagram.isNotEmpty) {
+      instagramController.text = instagram;
+    }
+    if (youtube != null && youtube.isNotEmpty) {
+      youtubeController.text = youtube;
+    }
+    if (website != null && website.isNotEmpty) {
+      websiteController.text = website;
+    }
+
+    _socialLinksLoaded = true;
+    if (mounted) setState(() {});
+  }
+
+  void _loadAvailabilityFromUser(SellerModel user) {
+    if (user.availability == null || user.availability!.isEmpty) return;
+
+    final weekDates = getCurrentWeekDates();
+    final Map<int, TimeRange> byWeekday = {};
+
+    for (final slot in user.availability!) {
+      if (slot.from == null || slot.to == null) continue;
+      final from = _parseTimeString(slot.from!);
+      final to = _parseTimeString(slot.to!);
+      if (from == null || to == null) continue;
+
+      final isFullTime = slot.isFullTime ||
+          ((slot.from!.toLowerCase().contains('12:00 am') ||
+                  slot.from == '00:00' ||
+                  slot.from == '0:00') &&
+              (slot.to!.toLowerCase().contains('11:59 pm') ||
+                  slot.to == '23:59'));
+
+      final weekday = _weekdayFromAvailabilityDate(slot.date);
+      if (weekday == null) continue;
+      // One slot per weekday.
+      byWeekday.putIfAbsent(
+        weekday,
+        () => TimeRange(from: from, to: to, isFullTime: isFullTime),
+      );
+    }
+
+    for (final date in weekDates) {
+      final slot = byWeekday[date.weekday];
+      if (slot == null) continue;
+      final key = DateFormat('yyyy-MM-dd').format(date);
+      dateTimeSlots[key] = [slot];
+      selectedDateKeys.add(key);
+    }
+
+    if (selectedDateKeys.isNotEmpty) {
+      selectedDateKey = selectedDateKeys.first;
+      for (final date in weekDates) {
+        if (DateFormat('yyyy-MM-dd').format(date) == selectedDateKey) {
+          selectedDate = date;
+          break;
+        }
+      }
+    }
+    _syncSlotFieldsForSelectedDate();
+  }
+
+  int? _weekdayFromAvailabilityDate(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final value = raw.trim();
+
+    // Absolute date: 2026-08-07 or 2026-08-07T00:00:00
+    try {
+      final datePart = value.contains('T') ? value.split('T').first : value;
+      final parsed = DateTime.tryParse(datePart);
+      if (parsed != null) return parsed.weekday;
+    } catch (_) {}
+
+    // Weekday name / short name
+    final lower = value.toLowerCase();
+    const names = {
+      'mon': DateTime.monday,
+      'monday': DateTime.monday,
+      'tue': DateTime.tuesday,
+      'tues': DateTime.tuesday,
+      'tuesday': DateTime.tuesday,
+      'wed': DateTime.wednesday,
+      'wednesday': DateTime.wednesday,
+      'thu': DateTime.thursday,
+      'thur': DateTime.thursday,
+      'thurs': DateTime.thursday,
+      'thursday': DateTime.thursday,
+      'fri': DateTime.friday,
+      'friday': DateTime.friday,
+      'sat': DateTime.saturday,
+      'saturday': DateTime.saturday,
+      'sun': DateTime.sunday,
+      'sunday': DateTime.sunday,
+    };
+    for (final entry in names.entries) {
+      if (lower.startsWith(entry.key) || lower == entry.key) {
+        return entry.value;
+      }
+    }
+
+    // Numeric weekday 1-7
+    final asInt = int.tryParse(value);
+    if (asInt != null && asInt >= 1 && asInt <= 7) return asInt;
+
+    return null;
+  }
+
+  void _syncSlotFieldsForSelectedDate() {
+    if (selectedDateKeys.isEmpty) {
+      _slotFrom = null;
+      _slotTo = null;
+      return;
+    }
+
+    TimeRange? common;
+    for (final key in selectedDateKeys) {
+      final slots = dateTimeSlots[key];
+      if (slots == null || slots.isEmpty) {
+        common = null;
+        break;
+      }
+      final slot = slots.first;
+      if (common == null) {
+        common = slot;
+      } else if (!_sameSlot(common, slot)) {
+        common = null;
+        break;
+      }
+    }
+
+    if (common == null) {
+      _slotFrom = null;
+      _slotTo = null;
+      return;
+    }
+    if (common.isFullTime) {
+      _slotFrom = const TimeOfDay(hour: 0, minute: 0);
+      _slotTo = const TimeOfDay(hour: 23, minute: 59);
+    } else {
+      _slotFrom = common.from;
+      _slotTo = common.to;
+    }
+  }
+
+  bool _sameSlot(TimeRange a, TimeRange b) {
+    if (a.isFullTime && b.isFullTime) return true;
+    return a.from.hour == b.from.hour &&
+        a.from.minute == b.from.minute &&
+        a.to.hour == b.to.hour &&
+        a.to.minute == b.to.minute &&
+        a.isFullTime == b.isFullTime;
+  }
+
+  TimeOfDay? _parseTimeString(String value) => AppTimeHelper.parse(value);
+
+  bool _hasSlotForDate(String dateKey) {
+    return (dateTimeSlots[dateKey] ?? []).isNotEmpty;
+  }
+
+  bool _ensureDaysSelected() {
+    if (selectedDateKeys.isNotEmpty) return true;
+    showCustomSnackBar(
+      getTranslated('select_at_least_one_day', context) ??
+          'Please select at least one day',
+      context,
+    );
+    return false;
+  }
+
+  void _toggleDaySelection(DateTime date) {
+    final key = DateFormat('yyyy-MM-dd').format(date);
+    setState(() {
+      if (selectedDateKeys.contains(key)) {
+        selectedDateKeys.remove(key);
+      } else {
+        selectedDateKeys.add(key);
+      }
+      selectedDate = date;
+      selectedDateKey = key;
+      if (selectedDateKeys.isNotEmpty &&
+          !selectedDateKeys.contains(selectedDateKey)) {
+        selectedDateKey = selectedDateKeys.first;
+      }
+      _syncSlotFieldsForSelectedDate();
+    });
+  }
+
+  void _applySlotToSelectedDays(TimeRange slot) {
+    for (final key in selectedDateKeys) {
+      dateTimeSlots[key] = [
+        TimeRange(from: slot.from, to: slot.to, isFullTime: slot.isFullTime),
+      ];
+    }
+    _syncSlotFieldsForSelectedDate();
+  }
+
+  Future<void> _pickSlotFrom() async {
+    if (!_ensureDaysSelected()) return;
+    final picked = await AppTimeHelper.showPicker(
+      context: context,
+      initialTime: _slotFrom ?? TimeOfDay.now(),
+    );
+    if (picked != null) setState(() => _slotFrom = picked);
+  }
+
+  Future<void> _pickSlotTo() async {
+    if (!_ensureDaysSelected()) return;
+
+    final picked = await AppTimeHelper.showPicker(
+      context: context,
+      initialTime: _slotTo ?? _slotFrom ?? TimeOfDay.now(),
+    );
+    if (picked == null) return;
+
+    if (_slotFrom == null) {
+      showCustomSnackBar('Please select From time first', context);
+      return;
+    }
+
+    final fromMin = _slotFrom!.hour * 60 + _slotFrom!.minute;
+    final toMin = picked.hour * 60 + picked.minute;
+    if (toMin <= fromMin) {
+      showCustomSnackBar('To time must be after From time', context);
+      return;
+    }
+
+    setState(() {
+      _applySlotToSelectedDays(TimeRange(from: _slotFrom!, to: picked));
+    });
+  }
+
+  void _addFullTimeSlot() {
+    if (!_ensureDaysSelected()) return;
+    setState(() {
+      _applySlotToSelectedDays(
+        TimeRange(
+          from: const TimeOfDay(hour: 0, minute: 0),
+          to: const TimeOfDay(hour: 23, minute: 59),
+          isFullTime: true,
+        ),
+      );
+    });
+  }
+
+  String _formatSlotTime(TimeOfDay? time, String placeholder) {
+    if (time == null) return placeholder;
+    return AppTimeHelper.format(time);
+  }
+
+  Future<void> pickTime() async {
+    if (!_ensureDaysSelected()) return;
+
+    TimeOfDay? from = await AppTimeHelper.showPicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
+    if (from == null) return;
+
+    TimeOfDay? to = await AppTimeHelper.showPicker(
+      context: context,
+      initialTime: AppTimeHelper.addHours(from, 1),
+    );
+    if (to == null) return;
+
+    final fromMin = from.hour * 60 + from.minute;
+    final toMin = to.hour * 60 + to.minute;
+
+    if (toMin <= fromMin) {
+      to = AppTimeHelper.addHours(from, 1);
+    }
+
+    setState(() {
+      _applySlotToSelectedDays(TimeRange(from: from!, to: to!));
+    });
+  }
+
+  Future<void> pickTimeRange() async {
+    if (!_ensureDaysSelected()) return;
+
+    TimeOfDay? from = await AppTimeHelper.showPicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
+
+    if (from == null) return;
+
+    TimeOfDay? to = await AppTimeHelper.showPicker(
+      context: context,
+      initialTime: from,
+    );
+
+    if (to == null) return;
+
+    final fromMin = from.hour * 60 + from.minute;
+    final toMin = to.hour * 60 + to.minute;
+
+    if (toMin <= fromMin) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("To time must be after From time")),
+      );
+      return;
+    }
+
+    setState(() {
+      _applySlotToSelectedDays(TimeRange(from: from!, to: to!));
+      selectedDateKey = selectedDateKeys.isNotEmpty
+          ? selectedDateKeys.first
+          : selectedDateKey;
+      _syncSlotFieldsForSelectedDate();
+    });
   }
 
   inIt() async {
@@ -320,38 +763,6 @@ class ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> pickTimeRange() async {
-    TimeOfDay? from = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.now(),
-    );
-
-    if (from == null) return;
-
-    TimeOfDay? to = await showTimePicker(
-      context: context,
-      initialTime: from,
-    );
-
-    if (to == null) return;
-
-    final fromMin = from.hour * 60 + from.minute;
-    final toMin = to.hour * 60 + to.minute;
-
-    if (toMin <= fromMin) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("To time must be after From time")),
-      );
-      return;
-    }
-
-    setState(() {
-      final key = getDateKey(selectedDate);
-      dateTimeSlots.putIfAbsent(key, () => []);
-      dateTimeSlots[key]!.add(TimeRange(from: from, to: to));
-    });
-  }
-
   Map<String, List<TimeRange>> dateTimeSlots = {};
   TimeOfDay? fromTime;
   TimeOfDay? toTime;
@@ -371,526 +782,237 @@ class ProfileScreenState extends State<ProfileScreen> {
     final weekDates = getCurrentWeekDates();
 
     return Scaffold(
-      appBar: CustomAppBar(
-        isBackButtonExist: true,
-        title: getTranslated('edit_profile', context),
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF1A1A1A)),
+        ),
+        title: Text(
+          getTranslated('edit_portfolio', context) ?? 'Basic Details',
+          style: const TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
       resizeToAvoidBottomInset: true,
       key: _scaffoldKey,
       body: Consumer<ProfileProvider>(
         builder: (context, profile, child) {
-          if (_firstNameController.text.isEmpty ||
-              _lastNameController.text.isEmpty) {
-            _firstNameController.text = profile.userInfoModel!.fName!;
-            _lastNameController.text = profile.userInfoModel!.lName!;
-            _phoneController.text = profile.userInfoModel!.phone!;
-            _discriptionController.text =
-                profile.userInfoModel!.description ?? "";
-            typeController.text = profile.userInfoModel!.type == null ||
-                    profile.userInfoModel!.type == ''
-                ? 'goods'
-                : profile.userInfoModel!.type ?? '';
-            shopAddressController.text = profile.userInfoModel!.address ?? '';
-            cityController.text = profile.userInfoModel!.city ?? '';
-            areaController.text = profile.userInfoModel!.area ?? '';
-            zipCodeController.text = profile.userInfoModel!.zipCode ?? '';
-            stateController.text = profile.userInfoModel!.state ?? '';
+          final userInfo = profile.userInfoModel;
+          if (userInfo == null) {
+            return const Center(
+              child: CircularProgressIndicator(color: _purple),
+            );
           }
-          print(typeController.text);
-          return SingleChildScrollView(
-            child: Column(
-              children: [
-                Container(
-                  margin:
-                      const EdgeInsets.only(top: Dimensions.paddingSizeSmalls),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).highlightColor,
-                    border: Border.all(color: Colors.white, width: 3),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
+          if (!_existingPortfolioLoaded) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _loadExistingPortfolio();
+            });
+          } else if (!_socialLinksLoaded) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _loadSocialLinks(userInfo);
+            });
+          }
+          if (!_basicFieldsLoaded) {
+            _basicFieldsLoaded = true;
+            _firstNameController.text = userInfo.fName ?? '';
+            _lastNameController.text = userInfo.lName ?? '';
+            _fullNameController.text =
+                '${userInfo.fName ?? ''} ${userInfo.lName ?? ''}'
+                    .replaceAll(RegExp(r'\s+'), ' ')
+                    .trim();
+            _selectedGender = _normalizeGender(userInfo.gender);
+            _phoneController.text = userInfo.phone ?? '';
+            _discriptionController.text = userInfo.description ?? '';
+            typeController.text = userInfo.type == null || userInfo.type == ''
+                ? 'goods'
+                : userInfo.type ?? '';
+            shopAddressController.text = userInfo.address ?? '';
+            cityController.text = userInfo.city ?? '';
+            areaController.text = userInfo.area ?? '';
+            zipCodeController.text = userInfo.zipCode ?? '';
+            stateController.text = userInfo.state ?? '';
+          }
+
+          return Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(50),
-                        child: file == null
-                            ? CustomImage(
-                                width: 100,
-                                height: 100,
-                                fit: BoxFit.cover,
-                                image:
-                                    '${Provider.of<SplashProvider>(context, listen: false).baseUrls!.sellerImageUrl}/${profile.userInfoModel!.image ?? ''}')
-                            : Image.file(file!,
-                                width: 100, height: 100, fit: BoxFit.fill),
+                      Center(child: _profilePhotoPicker(profile)),
+                      const SizedBox(height: 20),
+                      LabeledTextField(
+                        label:
+                            getTranslated('full_name', context) ?? 'Full Name',
+                        hint: getTranslated('enter_full_name', context) ??
+                            'Enter Full Name',
+                        controller: _fullNameController,
+                        textInputAction: TextInputAction.next,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              AppConstants.nameInputPattern),
+                          LengthLimitingTextInputFormatter(
+                              AppConstants.nameMaxLength),
+                        ],
                       ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: InkWell(
-                          onTap: _showSelectionDialog,
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                                color: Theme.of(context).primaryColor,
-                                borderRadius: BorderRadius.circular(
-                                    Dimensions.paddingSizeExtraLarge),
-                                border: Border.all(
-                                    color: Theme.of(context).cardColor)),
-                            child: IconButton(
-                              onPressed: _showSelectionDialog,
-                              padding: const EdgeInsets.all(0),
-                              icon: const Icon(
-                                Icons.camera_alt_outlined,
-                                color: Colors.white,
-                                size: Dimensions.iconSizeDefault,
-                              ),
-                            ),
-                          ),
+                      const SizedBox(height: 20),
+                      Text(
+                        getTranslated('gender', context) ?? 'Gender',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF333333),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                Container(
-                  margin: const EdgeInsets.only(
-                      top: Dimensions.paddingSizeDefault,
-                      left: Dimensions.paddingSizeDefault,
-                      right: Dimensions.paddingSizeDefault),
-                  child: Column(
-                    children: [
-                      const SizedBox(height: Dimensions.paddingSizeDefault),
-                      CustomTextField(
-                        border: true,
-                        textInputType: TextInputType.name,
-                        focusNode: _fNameFocus,
-                        nextNode: _lNameFocus,
-                        hintText: profile.userInfoModel!.fName ?? '',
-                        controller: _firstNameController,
+                      const SizedBox(height: 8),
+                      _styledDropdown<String>(
+                        value: _selectedGender,
+                        hint: getTranslated('select_gender', context) ??
+                            'Select Gender',
+                        items: _genderOptions,
+                        itemLabels: _genderLabels,
+                        onChanged: (value) {
+                          setState(() => _selectedGender = value);
+                        },
                       ),
-                      const SizedBox(height: Dimensions.paddingSizeDefault),
-                      CustomTextField(
-                        border: true,
-                        textInputType: TextInputType.name,
-                        focusNode: _lNameFocus,
-                        nextNode: _phoneFocus,
-                        hintText: profile.userInfoModel!.lName,
-                        controller: _lastNameController,
-                      ),
-                      const SizedBox(height: Dimensions.paddingSizeDefault),
-                      CustomTextField(
-                        idDate: true,
-                        hintText: profile.userInfoModel!.email ?? "",
-                        border: true,
-                      ),
-                      const SizedBox(height: Dimensions.paddingSizeDefault),
-                      CustomTextField(
-                        border: true,
-                        idDate: true,
-                        // textInputType: TextInputType.phone,
-                        //focusNode: _phoneFocus,
-                        //   nextNode: _passwordFocus,
-                        hintText: profile.userInfoModel!.phone ?? "",
-                        // controller: _phoneController,
-                        isPhoneNumber: true,
-                      ),
-                      const SizedBox(height: Dimensions.paddingSizeDefault),
-                      CustomTextField(
-                        border: true,
-                        textInputType: TextInputType.text,
-                        // focusNode: _lNameFocus,
-                        // nextNode: _phoneFocus,
-                        hintText:
-                            profile.userInfoModel!.description ?? 'Description',
+                      const SizedBox(height: 20),
+                      _buildMultilineField(
+                        label: getTranslated('about', context) ?? 'About',
+                        hint:
+                            getTranslated('enter_dots', context) ?? 'Enter...',
                         controller: _discriptionController,
+                        maxLength: AppConstants.aboutMaxLength,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            AppConstants.aboutInputPattern,
+                          ),
+                          LengthLimitingTextInputFormatter(
+                            AppConstants.aboutMaxLength,
+                          ),
+                        ],
                       ),
-
-                      const SizedBox(height: Dimensions.paddingSizeDefault),
-                      CustomTextField(
-                        border: true,
-                        hintText: getTranslated('password', context),
-                        controller: _passwordController,
-                        focusNode: _passwordFocus,
-                        isPassword: true,
-                        nextNode: _confirmPasswordFocus,
+                      const SizedBox(height: 20),
+                      LabeledTextField(
+                        label: getTranslated('artist_address', context) ??
+                            'Artist Address',
+                        hint: getTranslated('enter_address', context) ??
+                            'Enter Address',
+                        controller: shopAddressController,
                         textInputAction: TextInputAction.next,
                       ),
-                      const SizedBox(height: Dimensions.paddingSizeDefault),
-                      CustomTextField(
-                        border: true,
-                        hintText: getTranslated('confirm_password', context),
-                        isPassword: true,
-                        controller: _confirmPasswordController,
-                        focusNode: _confirmPasswordFocus,
-                        textInputAction: TextInputAction.done,
+                      const SizedBox(height: 20),
+                      LabeledTextField(
+                        label: getTranslated('artist_area', context) ??
+                            'Artist Area',
+                        hint: getTranslated('enter_area', context) ??
+                            'Enter Area',
+                        controller: areaController,
+                        textInputAction: TextInputAction.next,
                       ),
-                      // const SizedBox(height: Dimensions.paddingSizeDefault),
-                      /*profile.userInfoModel!.type == 'both'
-                          ? Container()
-                          : Container(
-                              width: double.infinity,
-                              height: 6.h,
-                              decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(5),
-                                  border: Border.all(
-                                      color: Colors.grey.withOpacity(0.3))),
-
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton2(
-                                  isExpanded: true,
-                                  hint: const Row(
-                                    children: [
-                                      Icon(Icons.countertops),
-
-                                      SizedBox(
-                                        width: 4,
-                                      ),
-                                      Expanded(
-                                        child: Text(
-                                          'Type',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.normal,
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  items: typeController.text == "goods"
-                                      ? ["both", "goods"]
-                                          .map((item) =>
-                                              DropdownMenuItem<String>(
-                                                value: item,
-                                                child: Text(
-                                                  item,
-                                                  style: const TextStyle(
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Colors.black,
-                                                  ),
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ))
-                                          .toList()
-                                      : ["both", "service"]
-                                          .map((item) =>
-                                              DropdownMenuItem<String>(
-                                                value: item,
-                                                child: Text(
-                                                  item,
-                                                  style: const TextStyle(
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Colors.black,
-                                                  ),
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ))
-                                          .toList(),
-                                  value: typeController.text,
-                                  onChanged: (value) {
-                                    setState(() {
-                                      typeController.text = value.toString();
-                                    });
-                                  },
-
-                                  iconStyleData: const IconStyleData(
-                                    icon: Icon(
-                                      Icons.arrow_forward_ios_outlined,
-                                      color: Colors.blue,
-                                    ),
-                                    iconSize: 14,
-                                  ),
-
-                                  buttonStyleData: ButtonStyleData(
-                                    height: 50,
-                                    width: 160,
-                                    padding: const EdgeInsets.only(left: 14, right: 14),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(5),
-                                      // color: AppColor().colorEdit(),
-                                    ),
-                                    elevation: 0,
-                                  ),
-
-                                  menuItemStyleData: const MenuItemStyleData(
-                                    height: 40,
-                                    padding: EdgeInsets.only(left: 14, right: 14),
-                                  ),
-
-                                  dropdownStyleData: DropdownStyleData(
-                                    maxHeight: 300,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    elevation: 8,
-                                    scrollbarTheme: ScrollbarThemeData(
-                                      radius: const Radius.circular(40),
-                                      thickness: MaterialStatePropertyAll(6),
-                                      thumbVisibility: MaterialStatePropertyAll(true),
-                                    ),
-                                  ),
-
-                                  // icon: const Icon(
-                                  //   Icons.arrow_forward_ios_outlined,
-                                  //   color: Colors.blue,
-                                  // ),
-                                  // iconSize: 14,
-                                  // buttonHeight: 50,
-                                  // buttonWidth: 160,
-                                  // buttonPadding: const EdgeInsets.only(
-                                  //     left: 14, right: 14),
-                                  // buttonDecoration: BoxDecoration(
-                                  //   borderRadius: BorderRadius.circular(5),
-                                  //   // color: AppColor().colorEdit(),
-                                  // ),
-                                  // buttonElevation: 0,
-                                  // itemHeight: 40,
-                                  // itemPadding: const EdgeInsets.only(
-                                  //     left: 14, right: 14),
-                                  // dropdownMaxHeight: 300,
-                                  // dropdownPadding: null,
-                                  // dropdownDecoration: BoxDecoration(
-                                  //   borderRadius: BorderRadius.circular(14),
-                                  // ),
-                                  // dropdownElevation: 8,
-                                  // scrollbarRadius: const Radius.circular(40),
-                                  // scrollbarThickness: 6,
-                                  // scrollbarAlwaysShow: true,
-                                ),
-                              ),
-                            ),*/
-
-                      const SizedBox(height: Dimensions.paddingSizeSmall),
-                      Container(
-                        margin: const EdgeInsets.only(
-                            // left: Dimensions.paddingSizeLarge,
-                            // right: Dimensions.paddingSizeLarge,
-                            bottom: Dimensions.paddingSizeSmall,
-                            top: Dimensions.paddingSizeSmall),
-                        decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(
-                                color: Colors.grey.withOpacity(0.3))),
-                        child: TextFormField(
-                          readOnly: true,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) => MapLocationPicker(
-                                        config: MapLocationPickerConfig(
-                                            apiKey: Platform.isAndroid
-                                                ? "AIzaSyDp5WRm4NU2C0C6NeNkBY1uOUnpGl6ChKY"
-                                                : "AIzaSyDp5WRm4NU2C0C6NeNkBY1uOUnpGl6ChKY",
-                                            initialPosition:
-                                                LatLng(22.719568, 75.857727),
-                                            onNext: (result) {
-                                              if (result != null) {
-                                                print(
-                                                    'Full Address: ${result.formattedAddress}');
-
-                                                // Extract components from address
-                                                for (var component in result
-                                                    .addressComponents!) {
-                                                  if (component.types.contains(
-                                                      'administrative_area_level_1')) {
-                                                    stateController.text =
-                                                        component
-                                                            .longName; // State
-                                                  } else if (component.types
-                                                      .contains('locality')) {
-                                                    cityController.text =
-                                                        component
-                                                            .longName; // City
-                                                  } else if (component.types
-                                                          .contains(
-                                                              'sublocality_level_1') ||
-                                                      component.types.contains(
-                                                          'neighborhood')) {
-                                                    areaController.text =
-                                                        component
-                                                            .longName; // Area
-                                                  } else if (component.types
-                                                      .contains(
-                                                          'postal_code')) {
-                                                    zipCodeController.text =
-                                                        component
-                                                            .longName; // Pincode
-                                                  }
-                                                }
-
-                                                setState(() {
-                                                  shopAddressController.text =
-                                                      result.formattedAddress
-                                                          .toString();
-                                                });
-                                                Navigator.of(context).pop();
-                                              }
-                                            }),
-                                      )),
-                            );
-
-                            // Navigator.push(
-                            //   context,
-                            //   MaterialPageRoute(
-                            //     builder: (context) => PlacePicker(
-                            //       selectInitialPosition: true,
-                            //       enableMyLocationButton: true,
-                            //       apiKey: Platform.isAndroid
-                            //           ? "AIzaSyDp5WRm4NU2C0C6NeNkBY1uOUnpGl6ChKY"
-                            //           : "AIzaSyDp5WRm4NU2C0C6NeNkBY1uOUnpGl6ChKY",
-                            //       onPlacePicked: (result) {
-                            //         print(
-                            //             'Full Address: ${result.formattedAddress}');
-                            //
-                            //         // Extract components from address
-                            //         for (var component
-                            //             in result.addressComponents!) {
-                            //           if (component.types.contains(
-                            //               'administrative_area_level_1')) {
-                            //             stateController.text =
-                            //                 component.longName; // State
-                            //           } else if (component.types
-                            //               .contains('locality')) {
-                            //             cityController.text =
-                            //                 component.longName; // City
-                            //           } else if (component.types.contains(
-                            //                   'sublocality_level_1') ||
-                            //               component.types
-                            //                   .contains('neighborhood')) {
-                            //             areaController.text =
-                            //                 component.longName; // Area
-                            //           } else if (component.types
-                            //               .contains('postal_code')) {
-                            //             zipCodeController.text =
-                            //                 component.longName; // Pincode
-                            //           }
-                            //         }
-                            //
-                            //         setState(() {
-                            //           shopAddressController.text =
-                            //               result.formattedAddress.toString();
-                            //         });
-                            //         Navigator.of(context).pop();
-                            //       },
-                            //       initialPosition:
-                            //           const LatLng(22.719568, 75.857727),
-                            //       useCurrentLocation: true,
-                            //     ),
-                            //
-                            //     // const MapScreen(
-                            //     //   mapKey: 'AIzaSyDp5WRm4NU2C0C6NeNkBY1uOUnpGl6ChKY',
-                            //     // ),
-                            //   ),
-                            // );
-
-                            // .then((value) {
-                            //   if (value != null) {
-                            //     setState(() {
-                            //       droopUplocation = value[2];
-                            //       authProvider.latController.text =
-                            //           value[0].toString();
-                            //       authProvider.longController.text =
-                            //           value[1].toString();
-                            //       authProvider.shopAddressController.text =
-                            //           droopUplocation.toString();
-                            //     });
-                            //   }
-                            //   // Navigator.pop(context);
-                            // }
-                            // );
-                          },
-                          controller: shopAddressController,
-                          decoration: InputDecoration(
-                            hintText: 'Artist Address',
-                            focusedBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                              color: Theme.of(context).primaryColor,
-                            )),
-                            filled: false,
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(
-                                vertical: 10.0, horizontal: 10),
-                            alignLabelWithHint: true,
-                            counterText: '',
-                            hintStyle: titilliumRegular.copyWith(
-                                color: Theme.of(context).hintColor),
-                            errorStyle: const TextStyle(height: 1.5),
-                            border: InputBorder.none,
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: LabeledTextField(
+                              label: getTranslated('city', context) ?? 'City',
+                              hint: getTranslated('enter_city', context) ??
+                                  'Enter City',
+                              controller: cityController,
+                              textInputAction: TextInputAction.next,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: LabeledTextField(
+                              label: getTranslated('state', context) ?? 'State',
+                              hint: getTranslated('enter_state', context) ??
+                                  'Enter State',
+                              controller: stateController,
+                              textInputAction: TextInputAction.next,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: Dimensions.paddingSizeLarge),
-
+                      const SizedBox(height: 20),
                       Consumer<SellerProvider>(
                         builder: (context, provider, child) {
-                          return Row(
+                          final categories = provider.sellerCategoryList ?? [];
+                          final subCategories =
+                              provider.sellerSubCategoryList ?? [];
+                          final categoryItems =
+                              categories.map((e) => e.id.toString()).toList();
+                          final categoryLabels = {
+                            for (final e in categories)
+                              e.id.toString(): (e.name ?? ''),
+                          };
+                          final subItems = subCategories
+                              .map((e) => e.id.toString())
+                              .toList();
+                          final subLabels = {
+                            for (final e in subCategories)
+                              e.id.toString(): (e.name ?? ''),
+                          };
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                  child: Column(
+                              // Category
+                              Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 10),
-                                    child: Text('Artist Category',
-                                        style: robotoRegular.copyWith(
-                                            fontSize:
-                                                Dimensions.fontSizeDefault)),
+                                  _fieldLabel(
+                                    getTranslated('category', context) ??
+                                        'Category',
                                   ),
-                                  AppDropdown<String>(
-                                    margin: EdgeInsets.all(5),
-                                    items: provider.sellerCategoryList
-                                            ?.map(
-                                              (e) => e.name!,
-                                            )
-                                            .toList() ??
-                                        [],
-                                    value: provider.selectedSellerCate,
-                                    hintText: 'Artist Category',
+                                  _styledDropdown<String>(
+                                    value: provider.selectedSellerCateId
+                                        ?.toString(),
+                                    hint: getTranslated('select', context) ??
+                                        'Select',
+                                    items: categoryItems,
+                                    itemLabels: categoryLabels,
                                     onChanged: (value) {
-                                      int index = provider.sellerCategoryList!
-                                          .indexWhere(
-                                        (element) => element.name == value,
+                                      final index = categories.indexWhere(
+                                        (e) => e.id.toString() == value,
                                       );
                                       if (index != -1) {
                                         provider
                                             .getSellerSubCategoryList(index);
                                       }
                                     },
-                                  )
+                                  ),
                                 ],
-                              )),
-                              Expanded(
-                                  child: Column(
+                              ),
+
+                              const SizedBox(height: 12),
+
+                              // Subcategory
+                              Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 10),
-                                    child: Text('Artist Sub Category',
-                                        style: robotoRegular.copyWith(
-                                            fontSize:
-                                                Dimensions.fontSizeDefault)),
+                                  _fieldLabel(
+                                    getTranslated('subcategory', context) ??
+                                        'Subcategory',
                                   ),
-                                  AppDropdown<String>(
-                                    margin: EdgeInsets.all(5),
-                                    items: provider.sellerSubCategoryList
-                                            ?.map(
-                                              (e) => e.name!,
-                                            )
-                                            .toList() ??
-                                        [],
-                                    value: provider.selectedSellerSubCate,
-                                    hintText: 'Subcategory Category',
+                                  _styledDropdown<String>(
+                                    value: provider.selectedSellerSubCateId
+                                        ?.toString(),
+                                    hint: getTranslated('select', context) ??
+                                        'Select',
+                                    items: subItems,
+                                    itemLabels: subLabels,
                                     onChanged: (value) {
-                                      int index = provider
-                                          .sellerSubCategoryList!
-                                          .indexWhere(
-                                        (element) => element.name == value,
+                                      final index = subCategories.indexWhere(
+                                        (e) => e.id.toString() == value,
                                       );
                                       if (index != -1) {
                                         provider.selectSellerSubCategory(index);
@@ -898,348 +1020,846 @@ class ProfileScreenState extends State<ProfileScreen> {
                                     },
                                   ),
                                 ],
-                              )),
+                              ),
                             ],
                           );
                         },
                       ),
-                      // const SizedBox(height: Dimensions.paddingSizeSmall),
-                      Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              "Available",
-                              style: TextStyle(
-                                  fontSize: 18, fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              height: 70,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: weekDates.length,
-                                itemBuilder: (context, index) {
-                                  final date = weekDates[index];
-                                  final isSelected =
-                                      DateFormat('yyyy-MM-dd').format(date) ==
-                                          DateFormat('yyyy-MM-dd')
-                                              .format(selectedDate);
-
-                                  return GestureDetector(
-                                    onTap: () {
-                                      setState(() {
-                                        selectedDate = date;
-                                        selectedDateKey =
-                                            DateFormat('yyyy-MM-dd')
-                                                .format(date);
-                                      });
-                                    },
-                                    child: Container(
-                                      width: 50,
-                                      margin: const EdgeInsets.only(right: 10),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? ColorResources.primary
-                                            : Colors.grey.shade200,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Text(
-                                            DateFormat('EEE').format(date),
-                                            style: TextStyle(
-                                              color: isSelected
-                                                  ? Colors.white
-                                                  : Colors.black,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            date.day.toString(),
-                                            style: TextStyle(
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.bold,
-                                              color: isSelected
-                                                  ? Colors.white
-                                                  : Colors.black,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            ElevatedButton(
-                              onPressed: pickTime,
-                              child: const Text("Pick From & To Time"),
-                            ),
-                            if (dateTimeSlots[selectedDateKey] != null &&
-                                dateTimeSlots[selectedDateKey]!.isNotEmpty)
-                              Column(
-                                children:
-                                    dateTimeSlots[selectedDateKey]!.map((slot) {
-                                  return Container(
-                                    margin: const EdgeInsets.only(top: 6),
-                                    // padding: const EdgeInsets.all(5),
-                                    decoration: BoxDecoration(
-                                      color: Color(0xff8181A6FF),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          "   ${slot.from.format(context)} - ${slot.to.format(context)}",
-                                          style: const TextStyle(fontSize: 16),
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(Icons.delete,
-                                              color: Colors.red),
-                                          onPressed: () {
-                                            setState(() {
-                                              dateTimeSlots[selectedDateKey]!
-                                                  .remove(slot);
-                                            });
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                          ],
-                        ),
+                      const SizedBox(height: 20),
+                      _socialMediaSection(),
+                      const SizedBox(height: 20),
+                      _availabilitySection(context, weekDates),
+                      const SizedBox(height: 20),
+                      _sectionLabel(
+                        '${getTranslated('upload_work', context) ?? 'Upload Work'} (Images)',
                       ),
-
-                      const SizedBox(height: Dimensions.paddingSizeSmall),
-                      Row(
-                        children: [
-                          InkWell(
-                            onTap: pickMultipleImages,
-                            child: uploadButton(
-                              icon: Icons.image,
-                              text: "Upload Work",
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 12),
+                      _uploadWorkRow(),
+                      const SizedBox(height: 20),
+                      _sectionLabel(
+                        '${getTranslated('certificate', context) ?? 'Certificate'} (PDF / JPG)',
                       ),
-                      const SizedBox(height: Dimensions.paddingSizeSmall),
-                      if (imageFiles.isNotEmpty)
-                        Wrap(
-                          spacing: 18,
-                          runSpacing: 10,
-                          children: List.generate(imageFiles.length, (index) {
-                            return Stack(
-                              children: [
-                                Container(
-                                  width: 150,
-                                  height: 150,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: Colors.grey.withOpacity(0.3),
-                                      width: 1,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.08),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: Image.file(
-                                      imageFiles[index],
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 6,
-                                  right: 6,
-                                  child: InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        imageFiles.removeAt(index);
-                                      });
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withOpacity(0.6),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.close,
-                                        size: 14,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          }),
-                        ),
-                      const SizedBox(height: Dimensions.paddingSizeSmall),
-                      Row(
-                        children: [
-                          InkWell(
-                            onTap: pickPdf,
-                            child: uploadButton(
-                              icon: Icons.picture_as_pdf,
-                              text: "Upload Certificate",
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: Dimensions.paddingSizeSmall),
-                      if (pdfFiles.isNotEmpty)
-                        Column(
-                          children: pdfFiles.map((file) {
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: Colors.grey.withOpacity(0.3),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.06),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                                color: Colors.white,
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      color: Colors.red.withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: const Icon(
-                                      Icons.picture_as_pdf,
-                                      color: Colors.red,
-                                      size: 26,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      file.path.split('/').last,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        pdfFiles.remove(file);
-                                      });
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withOpacity(0.05),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.close,
-                                        size: 16,
-                                        color: Colors.black54,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                        ),
-
-                      // downloadInvoice(profile),
-                      const SizedBox(height: Dimensions.paddingSizeLarge),
+                      const SizedBox(height: 12),
+                      _certificateUploadBox(),
+                      if (existingCertificates.isNotEmpty ||
+                          pdfFiles.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        ..._certificatePreviewList(),
+                      ],
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              _bottomSubmitButton(profile),
+            ],
           );
         },
       ),
-      bottomNavigationBar:
-          Consumer<ProfileProvider>(builder: (context, profile, child) {
-        return Container(
-          height: 70,
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            boxShadow: [
-              BoxShadow(
-                  color: Theme.of(context).primaryColor.withOpacity(.125),
-                  spreadRadius: 2,
-                  blurRadius: 5,
-                  offset: Offset.fromDirection(1, 2))
-            ],
-          ),
-          padding: const EdgeInsets.all(Dimensions.paddingSizeMedium),
-          width: MediaQuery.of(context).size.width,
-          child: !profile.isLoading
-              ? CustomButton(
-                  borderRadius: 10,
-                  backgroundColor: Theme.of(context).primaryColor,
-                  onTap: _updateUserAccount,
-                  btnTxt: getTranslated('update_profile', context))
-              : Center(
-                  child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                          Theme.of(context).primaryColor))),
-        );
-      }),
     );
   }
 
-  Widget uploadButton({required IconData icon, required String text}) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.grey.withOpacity(0.3)),
+  Widget _fieldLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: Color(0xFF4A4A4A),
+        ),
       ),
-      child: Row(
+    );
+  }
+
+  Widget _sectionLabel(String label) {
+    return Text(
+      label,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: Color(0xFF1A1A1A),
+      ),
+    );
+  }
+
+  Widget _profilePhotoPicker(ProfileProvider profile) {
+    final splash = Provider.of<SplashProvider>(context, listen: false);
+    final imageName = profile.userInfoModel?.image ?? '';
+    final imageUrl = imageName.isEmpty
+        ? ''
+        : '${splash.baseUrls?.sellerImageUrl ?? ''}/$imageName';
+
+    Widget avatar;
+    if (file != null) {
+      avatar = Image.file(file!, fit: BoxFit.cover);
+    } else if (imageUrl.isNotEmpty) {
+      avatar = Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+          color: const Color(0xFFF0F0F0),
+          child: const Icon(Icons.person, size: 44, color: Color(0xFFBDBDBD)),
+        ),
+      );
+    } else {
+      avatar = Container(
+        color: const Color(0xFFF0F0F0),
+        child: const Icon(Icons.person, size: 44, color: Color(0xFFBDBDBD)),
+      );
+    }
+
+    return GestureDetector(
+      onTap: _showSelectionDialog,
+      child: Stack(
         children: [
-          Icon(icon, color: Colors.black),
-          const SizedBox(width: 8),
-          Text(text, style: robotoRegular),
+          Container(
+            width: 96,
+            height: 96,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: _purple.withOpacity(0.25), width: 2),
+            ),
+            padding: const EdgeInsets.all(3),
+            child: ClipOval(
+              child: SizedBox(width: 88, height: 88, child: avatar),
+            ),
+          ),
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: _purple,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Icon(
+                Icons.camera_alt,
+                size: 15,
+                color: Colors.white,
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Future<void> _launchUrl(Uri url) async {
-    print("Vendor $url");
-    await canLaunchUrl(url)
-        ? await launchUrl(url)
-        : throw 'Could not launch $url';
+  Widget _buildMultilineField({
+    required String label,
+    required String hint,
+    required TextEditingController controller,
+    int? maxLength,
+    List<TextInputFormatter>? inputFormatters,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel(label),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE8E8E8)),
+          ),
+          child: TextField(
+            controller: controller,
+            maxLines: 4,
+            maxLength: maxLength,
+            inputFormatters: inputFormatters,
+            keyboardType: TextInputType.multiline,
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle:
+                  const TextStyle(color: Color(0xFFBDBDBD), fontSize: 15),
+              border: InputBorder.none,
+              counterText: '',
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String? _normalizeGender(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final lower = value.trim().toLowerCase();
+    if (_genderOptions.contains(lower)) return lower;
+    return null;
+  }
+
+  Widget _styledDropdown<T>({
+    required T? value,
+    required String hint,
+    required List<T> items,
+    Map<T, String>? itemLabels,
+    required ValueChanged<T?> onChanged,
+  }) {
+    final uniqueItems = <T>[];
+    final seen = <T>{};
+    for (final item in items) {
+      if (seen.add(item)) uniqueItems.add(item);
+    }
+    T? safeValue;
+    if (value != null && uniqueItems.contains(value)) {
+      safeValue = value;
+    }
+
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          isExpanded: true,
+          value: safeValue,
+          hint: Text(
+            hint,
+            style: const TextStyle(color: Color(0xFFBDBDBD), fontSize: 15),
+          ),
+          icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF9E9E9E)),
+          items: uniqueItems
+              .map(
+                (item) => DropdownMenuItem<T>(
+                  value: item,
+                  child: Text(
+                    itemLabels?[item] ?? item.toString(),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+
+  Widget _socialMediaSection() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                getTranslated('social_media', context) ?? 'Social Media',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1A1A1A),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '(${getTranslated('optional', context) ?? 'Optional'})',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF9E9E9E),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _socialField(
+            icon: Icons.play_circle_outline,
+            iconColor: const Color(0xFFFF0000),
+            controller: youtubeController,
+            hint: 'https://www.youtube.com/',
+          ),
+          const SizedBox(height: 12),
+          _socialField(
+            icon: Icons.language,
+            iconColor: const Color(0xFF455A64),
+            controller: websiteController,
+            hint: 'https://www.example.com/',
+          ),
+          const SizedBox(height: 12),
+          _socialField(
+            icon: Icons.camera_alt_outlined,
+            iconColor: const Color(0xFFE1306C),
+            controller: instagramController,
+            hint: 'https://www.instagram.com/',
+          ),
+          const SizedBox(height: 12),
+          _socialField(
+            icon: Icons.facebook,
+            iconColor: const Color(0xFF1877F2),
+            controller: facebookController,
+            hint: 'https://www.facebook.com/',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _socialField({
+    required IconData icon,
+    required Color iconColor,
+    required TextEditingController controller,
+    String hint = 'URL',
+  }) {
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: iconColor),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle:
+                    const TextStyle(color: Color(0xFFBDBDBD), fontSize: 15),
+                border: InputBorder.none,
+                isDense: true,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _availabilitySection(BuildContext context, List<DateTime> weekDates) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    getTranslated('availability', context) ?? 'Availability',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF4A4A4A),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '(${getTranslated('optional', context) ?? 'Optional'})',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF9E9E9E),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: _addFullTimeSlot,
+                    child: Text(
+                      getTranslated('full_time', context) ?? 'Full Time',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _orange,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 48,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: weekDates.length,
+              itemBuilder: (context, index) {
+                final date = weekDates[index];
+                final key = DateFormat('yyyy-MM-dd').format(date);
+                final isSelected = selectedDateKeys.contains(key);
+                final hasSlot = _hasSlotForDate(key);
+                final locale = Localizations.localeOf(context).toLanguageTag();
+
+                return GestureDetector(
+                  onTap: () => _toggleDaySelection(date),
+                  child: Container(
+                    width: 52,
+                    margin: const EdgeInsets.only(right: 10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isSelected ? _purple : Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected
+                            ? _purple
+                            : hasSlot
+                                ? _orange
+                                : const Color(0xFFE8E8E8),
+                        width: hasSlot && !isSelected ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          DateFormat('EEE', locale).format(date).toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: isSelected
+                                ? Colors.white
+                                : const Color(0xFF1A1A1A),
+                          ),
+                        ),
+                        if (hasSlot) ...[
+                          const SizedBox(height: 3),
+                          Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: isSelected ? Colors.white : _orange,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _timePickerField(
+                  placeholder: getTranslated('from', context) ?? 'From',
+                  value: _formatSlotTime(
+                    _slotFrom,
+                    getTranslated('from', context) ?? 'From',
+                  ),
+                  isPlaceholder: _slotFrom == null,
+                  onTap: _pickSlotFrom,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _timePickerField(
+                  placeholder: getTranslated('to', context) ?? 'To',
+                  value: _formatSlotTime(
+                    _slotTo,
+                    getTranslated('to', context) ?? 'To',
+                  ),
+                  isPlaceholder: _slotTo == null,
+                  onTap: _pickSlotTo,
+                ),
+              ),
+            ],
+          ),
+          if (dateTimeSlots.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                children: weekDates
+                    .where((d) =>
+                        _hasSlotForDate(DateFormat('yyyy-MM-dd').format(d)))
+                    .map((date) {
+                  final key = DateFormat('yyyy-MM-dd').format(date);
+                  final slot = dateTimeSlots[key]!.first;
+                  final locale =
+                      Localizations.localeOf(context).toLanguageTag();
+                  final dayLabel =
+                      DateFormat('EEE', locale).format(date).toUpperCase();
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: _orange.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(10),
+                      border:
+                          Border.all(color: _orange.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: _purple.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            dayLabel,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: _purple,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(Icons.access_time, size: 16, color: _orange),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            slot.isFullTime
+                                ? (getTranslated('full_time', context) ??
+                                    'Full Time')
+                                : '${AppTimeHelper.format(slot.from)} - ${AppTimeHelper.format(slot.to)}',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              dateTimeSlots.remove(key);
+                              _syncSlotFieldsForSelectedDate();
+                            });
+                          },
+                          child: const Icon(Icons.close,
+                              size: 18, color: Color(0xFFE53935)),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _timePickerField({
+    required String placeholder,
+    required String value,
+    required bool isPlaceholder,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE8E8E8)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              isPlaceholder ? placeholder : value,
+              style: TextStyle(
+                fontSize: 15,
+                color: isPlaceholder
+                    ? const Color(0xFFBDBDBD)
+                    : const Color(0xFF1A1A1A),
+              ),
+            ),
+            const Icon(Icons.access_time, size: 20, color: Color(0xFF9E9E9E)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _uploadWorkRow() {
+    return SizedBox(
+      height: 88,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          GestureDetector(
+            onTap: pickMultipleImages,
+            child: Container(
+              width: 88,
+              height: 88,
+              margin: const EdgeInsets.only(right: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8F8F8),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFFD8D8D8),
+                  style: BorderStyle.solid,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.perm_media_outlined,
+                      color: Color(0xFF9E9E9E), size: 22),
+                  const SizedBox(height: 6),
+                  Text(
+                    (getTranslated('upload', context) ?? 'UPLOAD')
+                        .toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF9E9E9E),
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          ...List.generate(existingWorkImages.length, (index) {
+            final path = existingWorkImages[index];
+            final isVideo = _isVideoPath(path);
+            return _workThumb(
+              child: isVideo
+                  ? WorkVideoThumb(networkUrl: path)
+                  : CustomImage(
+                      image: path,
+                      fit: BoxFit.cover,
+                    ),
+              onRemove: () {
+                setState(() => existingWorkImages.removeAt(index));
+              },
+            );
+          }),
+          ...List.generate(imageFiles.length, (index) {
+            final fileItem = imageFiles[index];
+            final isVideo = _isVideoPath(fileItem.path);
+            return _workThumb(
+              child: isVideo
+                  ? WorkVideoThumb(filePath: fileItem.path)
+                  : Image.file(fileItem, fit: BoxFit.cover),
+              onRemove: () {
+                setState(() => imageFiles.removeAt(index));
+              },
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _workThumb({required Widget child, required VoidCallback onRemove}) {
+    return Stack(
+      children: [
+        Container(
+          width: 88,
+          height: 88,
+          margin: const EdgeInsets.only(right: 10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: child,
+          ),
+        ),
+        Positioned(
+          top: 4,
+          right: 14,
+          child: GestureDetector(
+            onTap: onRemove,
+            child: Container(
+              width: 20,
+              height: 20,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE53935),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.close, size: 12, color: Colors.white),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _certificateUploadBox() {
+    return GestureDetector(
+      onTap: pickPdf,
+      child: DottedBorder(
+        color: _orange,
+        strokeWidth: 1.5,
+        dashPattern: const [8, 5],
+        borderType: BorderType.RRect,
+        radius: const Radius.circular(12),
+        child: Container(
+          width: double.infinity,
+          height: 56,
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.camera_alt_outlined, color: _orange, size: 22),
+              const SizedBox(width: 8),
+              Text(
+                getTranslated('upload_certificate', context) ??
+                    'Upload Certificate (PDF / JPG)',
+                style: const TextStyle(
+                  color: _orange,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _certificatePreviewList() {
+    final widgets = <Widget>[];
+    for (final fileUrl in existingCertificates) {
+      widgets.add(_certificatePreviewItem(
+        name: fileUrl.split('/').last,
+        networkUrl: fileUrl,
+        onRemove: () => setState(() => existingCertificates.remove(fileUrl)),
+      ));
+    }
+    for (final file in pdfFiles) {
+      widgets.add(_certificatePreviewItem(
+        name: file.path.split('/').last,
+        localPath: file.path,
+        onRemove: () => setState(() => pdfFiles.remove(file)),
+      ));
+    }
+    return widgets;
+  }
+
+  bool _isCertificateImage(String path) {
+    final clean = path.toLowerCase().split('?').first;
+    return ['jpg', 'jpeg', 'png', 'webp', 'gif']
+        .any((ext) => clean.endsWith('.$ext'));
+  }
+
+  Widget _certificatePreviewItem({
+    required String name,
+    required VoidCallback onRemove,
+    String? networkUrl,
+    String? localPath,
+  }) {
+    final path = localPath ?? networkUrl ?? name;
+    final isImage = _isCertificateImage(path);
+
+    Widget leading;
+    if (isImage && localPath != null) {
+      leading = ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.file(
+          File(localPath),
+          width: 40,
+          height: 40,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const Icon(
+            Icons.broken_image,
+            color: Color(0xFF9E9E9E),
+          ),
+        ),
+      );
+    } else if (isImage && networkUrl != null) {
+      leading = ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.network(
+          networkUrl,
+          width: 40,
+          height: 40,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const Icon(
+            Icons.broken_image,
+            color: Color(0xFF9E9E9E),
+          ),
+        ),
+      );
+    } else {
+      leading = Icon(
+        isImage ? Icons.image : Icons.picture_as_pdf,
+        color: isImage ? _purple : Colors.red,
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+      ),
+      child: Row(
+        children: [
+          leading,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          GestureDetector(
+            onTap: onRemove,
+            child: const Icon(Icons.close, size: 18, color: Color(0xFF9E9E9E)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bottomSubmitButton(ProfileProvider profile) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        child: SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton(
+            onPressed: profile.isLoading ? null : _updateUserAccount,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _purple,
+              disabledBackgroundColor: _purple.withValues(alpha: 0.6),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: profile.isLoading
+                ? const SizedBox(
+                    height: 22,
+                    width: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(
+                    getTranslated('update_portfolio', context) ?? 'Update',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1431,6 +2051,11 @@ class ProfileScreenState extends State<ProfileScreen> {
 class TimeRange {
   final TimeOfDay from;
   final TimeOfDay to;
+  final bool isFullTime;
 
-  TimeRange({required this.from, required this.to});
+  TimeRange({
+    required this.from,
+    required this.to,
+    this.isFullTime = false,
+  });
 }

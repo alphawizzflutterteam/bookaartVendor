@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -51,12 +52,16 @@ class AuthRepo {
 
       return ApiResponse.withSuccess(response);
     } catch (e) {
-      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+      if (e is DioException && e.response != null) {
+        return ApiResponse(e.response, null);
+      }
+      return ApiResponse.withError(null);
     }
   }
 
   Future<ApiResponse> forgetPassword(String identity) async {
     try {
+      print("asdad asdad $identity");
       Response response = await dioClient!
           .post(AppConstants.forgetPasswordUri, data: {"identity": identity});
       return ApiResponse.withSuccess(response);
@@ -86,6 +91,47 @@ class AuthRepo {
     try {
       Response response = await dioClient!.post(AppConstants.verifyOtpUri,
           data: {"identity": identity.trim(), "otp": otp});
+      return ApiResponse.withSuccess(response);
+    } catch (e) {
+      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+    }
+  }
+
+  Future<ApiResponse> checkRegisterPhone(
+      String emailOrPhone, String type) async {
+    print("asd asdasdasd $emailOrPhone asdasdsd $type");
+    try {
+      Response response = await dioClient!.post(
+        AppConstants.checkRegisterUri,
+        data: {
+          "email_or_phone": emailOrPhone,
+          "type": type,
+        },
+      );
+      return ApiResponse.withSuccess(response);
+    } catch (e) {
+      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+    }
+  }
+
+  Future<ApiResponse> resendRegisterOtp(String phone) async {
+    try {
+      Response response = await dioClient!.post(
+        AppConstants.resendRegisterOtpUri,
+        data: {"phone": phone},
+      );
+      return ApiResponse.withSuccess(response);
+    } catch (e) {
+      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+    }
+  }
+
+  Future<ApiResponse> verifyRegisterPhone(String phone, String otp) async {
+    try {
+      Response response = await dioClient!.post(
+        AppConstants.verifyRegisterPhoneUri,
+        data: {"phone": phone, "otp": otp},
+      );
       return ApiResponse.withSuccess(response);
     } catch (e) {
       return ApiResponse.withError(ApiErrorHandler.getMessage(e));
@@ -229,11 +275,12 @@ class AuthRepo {
     // print(position);
     http.MultipartRequest request = http.MultipartRequest('POST',
         Uri.parse('${AppConstants.baseUrl}${AppConstants.registration}'));
-    if (profileImage != null) {
-      Uint8List list = await profileImage.readAsBytes();
+    final XFile? sellerImage = profileImage ?? shopLogo;
+    if (sellerImage != null) {
+      Uint8List list = await sellerImage.readAsBytes();
       var part = http.MultipartFile(
-          'image', profileImage.readAsBytes().asStream(), list.length,
-          filename: basename(profileImage.path));
+          'image', sellerImage.readAsBytes().asStream(), list.length,
+          filename: basename(sellerImage.path));
       request.files.add(part);
     }
     if (aadhar != null) {
@@ -285,14 +332,13 @@ class AuthRepo {
       'device_token': deviceToken ?? '',
       'l_name': registerModel.lName!,
       'phone': registerModel.phone!,
-      'email': registerModel.email!,
       'password': registerModel.password!,
       //'confirm_password': registerModel.confirmPassword!,
       'shop_name': registerModel.shopName!,
       'shop_address': registerModel.shopAddress!,
       'seller_category_id': registerModel.sellerCategory!,
       'seller_sub_category_id': registerModel.sellerSubCategory!,
-      'aadhar_num': registerModel.aadharNumber!,
+      'aadhar_num': registerModel.aadharNumber?.trim() ?? '',
       'type': type,
       "latitude": lat.toString(),
       "longitude": long.toString(),
@@ -300,8 +346,13 @@ class AuthRepo {
       "zipcode": registerModel.zipCode ?? '',
       "state": registerModel.state ?? "",
       "city": registerModel.city ?? '',
-      "gst": registerModel.gstNumber ?? ''
+      "gst": registerModel.gstNumber ?? '',
+      'referal_code': registerModel.referalCode ?? "",
+      'gender': registerModel.gender?.trim().toLowerCase() ?? '',
     });
+
+    // Email is mandatory at signup.
+    fields['email'] = registerModel.email?.trim() ?? '';
 
     request.fields.addAll(fields);
     if (kDebugMode) {
@@ -316,11 +367,17 @@ class AuthRepo {
     }
 
     try {
+      dynamic responseData;
+      try {
+        responseData = jsonDecode(res.body);
+      } catch (_) {
+        responseData = res.body;
+      }
       return ApiResponse.withSuccess(Response(
           statusCode: response.statusCode,
           requestOptions: RequestOptions(path: ''),
           statusMessage: response.reasonPhrase,
-          data: res.body));
+          data: responseData));
     } catch (e) {
       return ApiResponse.withError(ApiErrorHandler.getMessage(e));
     }

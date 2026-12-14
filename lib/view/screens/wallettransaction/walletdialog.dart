@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:sixvalley_vendor_app/provider/transaction_provider.dart';
-import 'package:sixvalley_vendor_app/view/screens/wallet/wallet_screen.dart';
+import 'package:sixvalley_vendor_app/utill/app_constants.dart';
 
 class AddMoneyDialog extends StatefulWidget {
   @override
@@ -40,7 +40,7 @@ class _AddMoneyDialogState extends State<AddMoneyDialog> {
     pricerazorpayy = int.parse(res.toStringAsFixed(0)) * 100;
     // Navigator.of(context).pop();
     var options = {
-      'key': 'rzp_live_RjWvwz0w0hjKkI',//'rzp_test_1DP5mmOlF5G5ag',
+      'key': AppConstants.razorpayKey,
       'amount': "$pricerazorpayy",
       'name': 'Townway',
       'image': 'assets/images/Group 165.png',

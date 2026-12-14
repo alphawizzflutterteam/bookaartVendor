@@ -27,7 +27,9 @@ class SubscriptionModel {
 class SubscriptionList {
     final int? id;
     final String? title;
+    final String? sellerType;
     final String? description;
+    final String? image;
     final int? amount;
     final int? discountAmount;
     final int? days;
@@ -50,7 +52,9 @@ class SubscriptionList {
     SubscriptionList({
         this.id,
         this.title,
+        this.sellerType,
         this.description,
+        this.image,
         this.amount,
         this.discountAmount,
         this.days,
@@ -76,22 +80,24 @@ class SubscriptionList {
     String toRawJson() => json.encode(toJson());
 
     factory SubscriptionList.fromJson(Map<String, dynamic> json) => SubscriptionList(
-        id: json["id"],
+        id: _toInt(json["id"]),
         title: json["title"],
+        sellerType: json["seller_type"],
         description: json["description"],
-        amount: json["amount"],
-        discountAmount: json["discount_amount"],
-        days: json["days"],
+        image: json["image"],
+        amount: _toInt(json["amount"]),
+        discountAmount: _toInt(json["discount_amount"] ?? json["discount"]),
+        days: _toInt(json["days"]),
         level: json["level"],
-        status: json["status"],
-        frenchiseBonus: json["frenchise_bonus"],
-        districtBonus: json["district_bonus"],
-        stateBonus: json["state_bonus"],
-        shopBonus: json["shop_bonus"],
-        repurchaseFrenchiseBonus: json["repurchase_frenchise_bonus"],
-        repurchaseDistrictBonus: json["repurchase_district_bonus"],
-        repurchaseStateBonus: json["repurchase_state_bonus"],
-        selfPurchaseBonus: json["self_purchase_bonus"],
+        status: _toInt(json["status"]),
+        frenchiseBonus: _toInt(json["frenchise_bonus"]),
+        districtBonus: _toInt(json["district_bonus"]),
+        stateBonus: _toInt(json["state_bonus"]),
+        shopBonus: _toInt(json["shop_bonus"]),
+        repurchaseFrenchiseBonus: _toInt(json["repurchase_frenchise_bonus"]),
+        repurchaseDistrictBonus: _toInt(json["repurchase_district_bonus"]),
+        repurchaseStateBonus: _toInt(json["repurchase_state_bonus"]),
+        selfPurchaseBonus: _toInt(json["self_purchase_bonus"]),
         dailyBonusTillDays: json["daily_bonus_till_days"],
         dailyBonusLimit: json["daily_bonus_limit"],
         createdAt: json["created_at"] == null ? null : DateTime.parse(json["created_at"]),
@@ -102,7 +108,9 @@ class SubscriptionList {
     Map<String, dynamic> toJson() => {
         "id": id,
         "title": title,
+        "seller_type": sellerType,
         "description": description,
+        "image": image,
         "amount": amount,
         "discount_amount": discountAmount,
         "days": days,
@@ -122,4 +130,11 @@ class SubscriptionList {
         "updated_at": updatedAt?.toIso8601String(),
         "levels": levels == null ? [] : List<dynamic>.from(levels!.map((x) => x)),
     };
+}
+
+int? _toInt(dynamic value) {
+  if (value == null) return null;
+  if (value is int) return value;
+  if (value is double) return value.round();
+  return double.tryParse(value.toString())?.round();
 }

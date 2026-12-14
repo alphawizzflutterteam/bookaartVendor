@@ -1,130 +1,228 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:sixvalley_vendor_app/data/model/response/message_model.dart';
+import 'package:sixvalley_vendor_app/data/model/response/vendor_chat_model.dart';
 import 'package:sixvalley_vendor_app/helper/date_converter.dart';
-import 'package:sixvalley_vendor_app/provider/chat_provider.dart';
+import 'package:sixvalley_vendor_app/provider/profile_provider.dart';
 import 'package:sixvalley_vendor_app/provider/splash_provider.dart';
-import 'package:sixvalley_vendor_app/utill/color_resources.dart';
-import 'package:sixvalley_vendor_app/utill/dimensions.dart';
+import 'package:sixvalley_vendor_app/utill/app_constants.dart';
 import 'package:sixvalley_vendor_app/utill/images.dart';
 import 'package:sixvalley_vendor_app/utill/styles.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class MessageBubble extends StatelessWidget {
-  final Message message;
+  final VendorChatMessage message;
+  final String? userImage;
 
-  const MessageBubble({Key? key, required this.message}) : super(key: key);
+  static const Color _vendorBubble = Color(0xFF6236B8);
+  static const Color _userBubble = Color(0xFFFFFFFF);
+
+  const MessageBubble({
+    Key? key,
+    required this.message,
+    this.userImage,
+  }) : super(key: key);
+
+  String get _mediaBaseUrl => AppConstants.baseUrl;
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    bool isMe = message.sentBySeller == 1;
+    final sellerId =
+        Provider.of<ProfileProvider>(context, listen: false).userInfoModel?.id;
+    final isMe = message.isFromVendor(currentSellerId: sellerId);
+    final customerBaseUrl = Provider.of<SplashProvider>(context, listen: false)
+            .baseUrls
+            ?.customerImageUrl ??
+        '';
 
-    String? baseUrl =
-        Provider.of<ChatProvider>(context, listen: false).userTypeIndex == 0
-            ? Provider.of<SplashProvider>(context, listen: false)
-                .baseUrls!
-                .customerImageUrl
-            : Provider.of<SplashProvider>(context, listen: false)
-                .baseUrls!
-                .sellerImageUrl;
-    String? image =
-        Provider.of<ChatProvider>(context, listen: false).userTypeIndex == 0
-            ? message.customer != null
-                ? message.customer?.image
-                : ''
-            : message.deliveryMan?.image ?? message.admin?.image;
+    final avatarImage = userImage?.isNotEmpty == true
+        ? userImage
+        : message.user?.image;
+    final avatarUrl = isMe || avatarImage == null || avatarImage.isEmpty
+        ? ''
+        : avatarImage.startsWith('http')
+            ? avatarImage
+            : '$customerBaseUrl/$avatarImage';
+
+    final attachmentUrl = message.attachmentUrl(_mediaBaseUrl);
+
     return Padding(
-      padding:
-          const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment:
-            isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
-        children: [
-          isMe
-              ? const SizedBox.shrink()
-              : Padding(
-                  padding: const EdgeInsets.only(
-                      bottom: Dimensions.paddingSizeExtraLarge),
-                  child: InkWell(
-                      child: ClipOval(
-                          child: Container(
-                    color: Theme.of(context).highlightColor,
-                    child: CachedNetworkImage(
-                      errorWidget: (ctx, url, err) => Image.asset(
-                        Images.placeholderImage,
-                        height: Dimensions.chatImage,
-                        width: Dimensions.chatImage,
-                        fit: BoxFit.cover,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Align(
+        alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment:
+              isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+          children: [
+            if (!isMe) ...[
+              _Avatar(imageUrl: avatarUrl),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Column(
+                crossAxisAlignment:
+                    isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.of(context).size.width * 0.72,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isMe ? _vendorBubble : _userBubble,
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(16),
+                        topRight: const Radius.circular(16),
+                        bottomLeft: Radius.circular(isMe ? 16 : 4),
+                        bottomRight: Radius.circular(isMe ? 4 : 16),
                       ),
-                      placeholder: (ctx, url) =>
-                          Image.asset(Images.placeholderImage),
-                      imageUrl: '$baseUrl/$image',
-                      height: Dimensions.chatImage,
-                      width: Dimensions.chatImage,
-                      fit: BoxFit.cover,
+                      boxShadow: isMe
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.06),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                     ),
-                  ))),
-                ),
-          Flexible(
-            child: Column(
-              crossAxisAlignment:
-                  isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-              children: [
-                Container(
-                  margin: isMe
-                      ? const EdgeInsets.fromLTRB(70, 5, 10, 5)
-                      : const EdgeInsets.fromLTRB(10, 10, 10, 10),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.only(
-                      topLeft: isMe
-                          ? const Radius.circular(10)
-                          : const Radius.circular(10),
-                      bottomLeft: isMe
-                          ? const Radius.circular(10)
-                          : const Radius.circular(0),
-                      bottomRight: isMe
-                          ? const Radius.circular(0)
-                          : const Radius.circular(10),
-                      topRight: isMe
-                          ? const Radius.circular(10)
-                          : const Radius.circular(10),
+                    child: _buildContent(
+                      context,
+                      attachmentUrl,
+                      isMe: isMe,
                     ),
-                    color: isMe
-                        ? Theme.of(context).hintColor.withOpacity(.125)
-                        : ColorResources.getPrimary(context).withOpacity(.10),
                   ),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        message.message!.isNotEmpty
-                            ? Text(message.message!,
-                                style: titilliumRegular.copyWith(
-                                    fontSize: Dimensions.fontSizeDefault,
-                                    color: isMe
-                                        ? ColorResources.getTextColor(context)
-                                        : ColorResources.getTextColor(context)))
-                            : const SizedBox.shrink(),
-                      ]),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: Dimensions.paddingSizeExtraSmall),
-                  child: Text(
-                      DateConverter.customTime(
-                          DateTime.parse(message.createdAt!)),
-                      style: titilliumRegular.copyWith(
-                        fontSize: Dimensions.fontSizeSmall,
-                        color: ColorResources.getHint(context),
-                      )),
-                )
-              ],
+                  if (message.createdAt != null) ...[
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        DateConverter.customTime(
+                            DateTime.parse(message.createdAt!)),
+                        style: robotoRegular.copyWith(
+                          fontSize: 11,
+                          color: const Color(0xFF9E9E9E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
+            if (isMe) const SizedBox(width: 4),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    String attachmentUrl, {
+    required bool isMe,
+  }) {
+    final textColor = isMe ? Colors.white : const Color(0xFF1A1A1A);
+
+    if (message.isImage && attachmentUrl.isNotEmpty) {
+      return GestureDetector(
+        onTap: () => _openUrl(attachmentUrl),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: CachedNetworkImage(
+            imageUrl: attachmentUrl,
+            width: 200,
+            fit: BoxFit.cover,
+            placeholder: (_, __) => const SizedBox(
+              width: 200,
+              height: 120,
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
+            errorWidget: (_, __, ___) =>
+                Icon(Icons.broken_image, color: textColor),
           ),
-        ],
+        ),
+      );
+    }
+
+    if (message.isPdf && attachmentUrl.isNotEmpty) {
+      return InkWell(
+        onTap: () => _openUrl(attachmentUrl),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.picture_as_pdf,
+              color: isMe ? Colors.white : _vendorBubble,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                message.message?.isNotEmpty == true
+                    ? message.message!
+                    : 'PDF Document',
+                style: robotoRegular.copyWith(
+                  color: textColor,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Text(
+      message.message ?? '',
+      style: robotoRegular.copyWith(
+        fontSize: 15,
+        height: 1.35,
+        color: textColor,
+      ),
+    );
+  }
+}
+
+class _Avatar extends StatelessWidget {
+  final String imageUrl;
+
+  const _Avatar({required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipOval(
+      child: imageUrl.isNotEmpty
+          ? CachedNetworkImage(
+              imageUrl: imageUrl,
+              height: 34,
+              width: 34,
+              fit: BoxFit.cover,
+              errorWidget: (_, __, ___) => _placeholder(),
+              placeholder: (_, __) => _placeholder(),
+            )
+          : _placeholder(),
+    );
+  }
+
+  Widget _placeholder() {
+    return Container(
+      height: 34,
+      width: 34,
+      color: const Color(0xFFE8E8E8),
+      child: Image.asset(
+        Images.placeholderImage,
+        fit: BoxFit.cover,
       ),
     );
   }

@@ -27,6 +27,15 @@ class ProfileRepo {
     }
   }
 
+  Future<ApiResponse> getReferralHistory() async {
+    try {
+      final response = await dioClient!.get(AppConstants.referralHistoryUri);
+      return ApiResponse.withSuccess(response);
+    } catch (e) {
+      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+    }
+  }
+
   Future<http.StreamedResponse> updateProfile(
     SellerModel userInfoModel,
     SellerBody seller,
@@ -35,8 +44,13 @@ class ProfileRepo {
     String password,
     List<File> multipleFiles,
     List<File> pdfFiles,
-    List<String> availability,
-  ) async {
+    List<String> availability, {
+    String facebook = '',
+    String twitter = '',
+    String instagram = '',
+    String youtube = '',
+    String website = '',
+  }) async {
     http.MultipartRequest request = http.MultipartRequest(
         'POST',
         Uri.parse(
@@ -78,6 +92,7 @@ class ProfileRepo {
       'f_name': userInfoModel.fName!,
       'l_name': userInfoModel.lName!,
       'phone': userInfoModel.phone!,
+      'gender': userInfoModel.gender?.trim().toLowerCase() ?? '',
       'type': userInfoModel.type!,
       'address': userInfoModel.address ?? '',
       'state': userInfoModel.state ?? '',
@@ -86,8 +101,17 @@ class ProfileRepo {
       'zipcode': userInfoModel.zipCode ?? '',
       'description': userInfoModel.description ?? '',
       'seller_category_id': '${userInfoModel.sellerCategoryId ?? ''}',
-      'seller_sub_category_id': '${userInfoModel.sellerSubCategoryId ?? ''}',
-      'availability': availability.toString()
+      'seller_sub_category_id':
+          (userInfoModel.sellerSubCategoryIds != null &&
+                  userInfoModel.sellerSubCategoryIds!.isNotEmpty)
+              ? userInfoModel.sellerSubCategoryIds!.join(',')
+              : '${userInfoModel.sellerSubCategoryId ?? ''}',
+      'availability': availability.toString(),
+      'facebook': facebook,
+      'twitter': twitter,
+      'instagram': instagram,
+      'youtube': youtube,
+      'website': website,
     });
     if (password.isNotEmpty) {
       fields.addAll({'password': password});
@@ -99,6 +123,33 @@ class ProfileRepo {
     http.StreamedResponse response = await request.send();
     var res = await http.Response.fromStream(response);
     return response;
+  }
+
+  Future<ApiResponse> changePassword(String password, SellerModel user) async {
+    try {
+      final response = await dioClient!.post(
+        AppConstants.sellerAndBankUpdate,
+        data: {
+          '_method': 'put',
+          'f_name': user.fName ?? '',
+          'l_name': user.lName ?? '',
+          'phone': user.phone ?? '',
+          'type': user.type ?? 'service',
+          'address': user.address ?? '',
+          'state': user.state ?? '',
+          'city': user.city ?? '',
+          'area': user.area ?? '',
+          'zipcode': user.zipCode ?? '',
+          'description': user.description ?? '',
+          'seller_category_id': '${user.sellerCategoryId ?? ''}',
+          'seller_sub_category_id': '${user.sellerSubCategoryId ?? ''}',
+          'password': password,
+        },
+      );
+      return ApiResponse.withSuccess(response);
+    } catch (e) {
+      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+    }
   }
 
   Future<ApiResponse> getKYC(String userId) async {
@@ -164,26 +215,28 @@ class ProfileRepo {
     return response;
   }
 
-  Future<ApiResponse> withdrawBalance(List<String?> typeKey,
-      List<String> typeValue, int? id, String balance) async {
+  Future<ApiResponse> withdrawBalance({
+    required String holderName,
+    required String bankName,
+    required String branch,
+    required String accountNo,
+    required String ifscCode,
+    required String amount,
+  }) async {
     try {
-      Map<String?, String> fields = {};
-
-      for (var i = 0; i < typeKey.length; i++) {
-        fields.addAll(<String?, String>{typeKey[i]: typeValue[i]});
-      }
-      fields.addAll(<String, String>{
-        'amount': balance,
-        'withdraw_method_id': id.toString()
-      });
+      final fields = <String, dynamic>{
+        'holder_name': holderName,
+        'bank_name': bankName,
+        'branch': branch,
+        'account_no': accountNo,
+        'ifsc_code': ifscCode,
+        'amount': amount,
+      };
 
       if (kDebugMode) {
-        print('--here is type key =$id');
+        print('--withdraw fields = $fields');
       }
 
-      print("object ${AppConstants.balanceWithdraw}");
-      print("object ${AppConstants.balanceWithdraw}");
-      print("object ${fields}");
       Response response =
           await dioClient!.post(AppConstants.balanceWithdraw, data: fields);
 

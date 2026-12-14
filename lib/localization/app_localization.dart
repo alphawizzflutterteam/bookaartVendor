@@ -47,5 +47,5 @@ class _DemoLocalizationsDelegate extends LocalizationsDelegate<AppLocalization> 
   }
 
   @override
-  bool shouldReload(LocalizationsDelegate<AppLocalization> old) => false;
+  bool shouldReload(LocalizationsDelegate<AppLocalization> old) => true;
 }

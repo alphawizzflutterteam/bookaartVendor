@@ -10,6 +10,7 @@ import 'package:sixvalley_vendor_app/utill/color_resources.dart';
 import 'package:sixvalley_vendor_app/utill/dimensions.dart';
 import 'package:sixvalley_vendor_app/utill/images.dart';
 import 'package:sixvalley_vendor_app/utill/styles.dart';
+import 'package:sixvalley_vendor_app/view/base/booking_action_confirmation_dialog.dart';
 import 'package:sixvalley_vendor_app/view/screens/order/order_details_screen.dart';
 
 import '../../../../provider/order_provider.dart';
@@ -353,7 +354,8 @@ class BookingWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<OrderProvider>(builder: (context, order, _) {
+    return Consumer<OrderProvider>(
+        builder: (context, order, _) {
       return Padding(
         padding: const EdgeInsets.symmetric(
             horizontal: Dimensions.paddingSizeMedium),
@@ -436,21 +438,22 @@ class BookingWidget extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            Container(
-                              decoration: BoxDecoration(
-                                  color: Theme.of(context).primaryColor,
-                                  borderRadius: BorderRadius.circular(
-                                      Dimensions.paddingSizeExtraSmall)),
-                              child: Padding(
-                                padding: const EdgeInsets.all(8.0),
-                                child: Text(
-                                  PriceConverter.convertPrice(
-                                      context, bookingModel.paidAmount ?? 0),
-                                  style: robotoMedium.copyWith(
-                                      color: Colors.white),
+                            if ((bookingModel.paidAmount ?? 0) > 0)
+                              Container(
+                                decoration: BoxDecoration(
+                                    color: Theme.of(context).primaryColor,
+                                    borderRadius: BorderRadius.circular(
+                                        Dimensions.paddingSizeExtraSmall)),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8.0),
+                                  child: Text(
+                                    PriceConverter.convertPrice(
+                                        context, bookingModel.paidAmount ?? 0),
+                                    style: robotoMedium.copyWith(
+                                        color: Colors.white),
+                                  ),
                                 ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -589,15 +592,19 @@ class BookingWidget extends StatelessWidget {
                                         Expanded(
                                           child: InkWell(
                                             onTap: () {
-                                              print(
-                                                  "zdsddsf ${order.orderType}");
-                                              //Confirm == '1', Cancel o r reject == '4' for api
-                                              order.updateBookingStatus(
-                                                  bookingModel.id,
-                                                  '1',
-                                                  context,
-                                                  'pending');
-                                            },
+                                                    showBookingActionConfirmation(
+                                                      context: context,
+                                                      isAccept: true,
+                                                      onConfirm: () {
+                                                        order.updateBookingStatus(
+                                                          bookingModel.id,
+                                                          '1',
+                                                          context,
+                                                          'pending',
+                                                        );
+                                                      },
+                                                    );
+                                                  },
                                             child: Container(
                                                 height: 30,
                                                 decoration: BoxDecoration(
@@ -620,13 +627,19 @@ class BookingWidget extends StatelessWidget {
                                         Expanded(
                                           child: InkWell(
                                             onTap: () {
-                                              //Confirm == '1', Cancel o r reject == '4' for api
-                                              order.updateBookingStatus(
-                                                  bookingModel.id,
-                                                  '4',
-                                                  context,
-                                                  'pending');
-                                            },
+                                                    showBookingActionConfirmation(
+                                                      context: context,
+                                                      isAccept: false,
+                                                      onConfirm: () {
+                                                        order.updateBookingStatus(
+                                                          bookingModel.id,
+                                                          '4',
+                                                          context,
+                                                          'pending',
+                                                        );
+                                                      },
+                                                    );
+                                                  },
                                             child: Container(
                                                 height: 30,
                                                 decoration: BoxDecoration(

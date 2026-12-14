@@ -201,12 +201,12 @@ class Product {
         variation!.add(Variation.fromJson(v));
       });
     }
-    unitPrice = json['unit_price'].toDouble();
-    purchasePrice = json['purchase_price'].toDouble();
-    tax = json['tax'].toDouble();
+    unitPrice = json['unit_price'] != null ? double.parse(json['unit_price'].toString()) : 0.0;
+    purchasePrice = json['purchase_price'] != null ? double.parse(json['purchase_price'].toString()) : 0.0;
+    tax = json['tax'] != null ? double.parse(json['tax'].toString()) : 0.0;
     taxModel = json['tax_model'];
     taxType = json['tax_type'];
-    discount = json['discount'].toDouble();
+    discount = json['discount'] != null ? double.parse(json['discount'].toString()) : 0.0;
     discountType = json['discount_type'];
     currentStock = json['current_stock'];
     details = json['details'];
