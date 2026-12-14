@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:sixvalley_vendor_app/data/model/response/notification_model.dart';
 import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
+import 'package:sixvalley_vendor_app/notification/my_notification.dart';
 import 'package:sixvalley_vendor_app/provider/notification_provider.dart';
 import 'package:sixvalley_vendor_app/view/base/custom_app_bar.dart';
 import 'package:sixvalley_vendor_app/view/screens/chat/chat_screen.dart';
@@ -54,14 +55,25 @@ class _NotificationScreenState extends State<NotificationScreen> {
           }
 
           if (provider.notifications.isEmpty) {
-            return Center(
-              child: Text(
-                getTranslated('no_notification', context) ??
-                    'No notifications yet',
-                style: const TextStyle(
-                  fontSize: 15,
-                  color: Color(0xFF9E9E9E),
-                ),
+            return RefreshIndicator(
+              color: _purple,
+              onRefresh: () =>
+                  provider.getNotifications(reload: true, showError: true),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(height: MediaQuery.of(context).size.height * 0.3),
+                  Center(
+                    child: Text(
+                      getTranslated('no_notification', context) ??
+                          'No notifications yet',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: Color(0xFF9E9E9E),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             );
           }
@@ -73,6 +85,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
               await provider.markAllAsViewed();
             },
             child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               itemCount: provider.notifications.length,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
@@ -109,6 +122,27 @@ class _NotificationTile extends StatelessWidget {
 
     return InkWell(
       onTap: () {
+        // Booking / withdraw / account / chat notifications carry a type and
+        // data payload: open the screen they refer to.
+        final type = item.type?.trim() ?? '';
+        if (type.isNotEmpty || (item.data?.isNotEmpty ?? false)) {
+          LocalNotificationService.openFromData({
+            ...?item.data,
+            if (type.isNotEmpty) 'type': type,
+            'title': item.title ?? '',
+            'body': item.description ?? '',
+          });
+          return;
+        }
+        final text =
+            '${item.title ?? ''} ${item.description ?? ''}'.toLowerCase();
+        if (text.contains('booking') || text.contains('withdraw')) {
+          LocalNotificationService.openFromData({
+            'title': item.title ?? '',
+            'body': item.description ?? '',
+          });
+          return;
+        }
         final userId = item.userId;
         if (userId != null && userId > 0) {
           Navigator.push(

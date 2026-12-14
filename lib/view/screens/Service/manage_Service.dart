@@ -1,4 +1,5 @@
 ﻿// import 'dart:convert';
+import 'package:sixvalley_vendor_app/view/base/custom_snackbar.dart';
 // import 'package:flutter/cupertino.dart';
 // import 'package:flutter/material.dart';
 // import 'package:fluttertoast/fluttertoast.dart';
@@ -1055,7 +1056,7 @@ class _ManageServicesScreenState extends State<ManageServicesScreen> {
     http.StreamedResponse response = await request.send();
     var data = jsonDecode(await response.stream.bytesToString());
     if (response.statusCode == 200) {
-      Fluttertoast.showToast(msg: "${data["msg"]}");
+      Fluttertoast.showToast(gravity: ToastGravity.TOP, msg: "${data["msg"]}");
     } else {
       print(response.reasonPhrase);
     }
@@ -1195,9 +1196,7 @@ class _ManageServicesScreenState extends State<ManageServicesScreen> {
         print("Time slots added successfully.");
         final str = await response.stream.bytesToString();
         final jsonResponse = json.decode(str);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Time slots added successfully!')),
-        );
+        showCustomSnackBar('Time slots added successfully!', context, isError: false);
         getServiceList();
         return true;
       } else {

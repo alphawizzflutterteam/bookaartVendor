@@ -201,9 +201,9 @@ class ProductProvider extends ChangeNotifier {
       var result = apiResponse.response;
       var finalResult = jsonDecode(result.toString());
       if (finalResult['success'] != null) {
-        Fluttertoast.showToast(msg: finalResult['success']);
+        Fluttertoast.showToast(gravity: ToastGravity.TOP, msg: finalResult['success']);
       } else if (finalResult['error'] != null) {
-        Fluttertoast.showToast(msg: finalResult['error']);
+        Fluttertoast.showToast(gravity: ToastGravity.TOP, msg: finalResult['error']);
       }
     } else {
       _isLoading = false;

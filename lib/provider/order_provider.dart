@@ -204,6 +204,25 @@ class OrderProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Fetches a single booking (fresh status, customer review, etc.) by its
+  /// primary id. Returns null when it can't be loaded.
+  Future<BookingData?> getBookingDetails(int bookingId) async {
+    ApiResponse apiResponse = await orderRepo!
+        .getBookingList(1, '', '', '', search: bookingId.toString());
+    if (apiResponse.response != null &&
+        apiResponse.response!.statusCode == 200) {
+      final model = BookingModel.fromJson(apiResponse.response!.data);
+      if (model.data != null) {
+        for (final booking in model.data!) {
+          if (booking.id == bookingId) return booking;
+        }
+      }
+    } else {
+      ApiChecker.checkApi(apiResponse);
+    }
+    return null;
+  }
+
   Future<void> getBookingList(BuildContext? context, int offset, String status,
       String startDate, String endDate,
       {bool reload = true, String? search}) async {

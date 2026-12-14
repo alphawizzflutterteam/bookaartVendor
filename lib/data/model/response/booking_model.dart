@@ -92,6 +92,8 @@ class BookingData {
   int? couponDiscount;
   User? user;
   Service? service;
+  // Customer's rating/review for this booking's service (null if none).
+  BookingReview? review;
 
   BookingData(
       {this.id,
@@ -247,6 +249,9 @@ class BookingData {
     user = json['user'] != null ? User.fromJson(json['user']) : null;
     service =
     json['service'] != null ? Service.fromJson(json['service']) : null;
+    review = json['review'] is Map
+        ? BookingReview.fromJson(Map<String, dynamic>.from(json['review']))
+        : null;
   }
 
   Map<String, dynamic> toJson() {
@@ -307,8 +312,47 @@ class BookingData {
     if (service != null) {
       data['service'] = service!.toJson();
     }
+    if (review != null) {
+      data['review'] = review!.toJson();
+    }
     return data;
   }
+}
+
+class BookingReview {
+  int? id;
+  int? rating;
+  String? comment;
+  List<String> attachment;
+  String? createdAt;
+
+  BookingReview(
+      {this.id,
+      this.rating,
+      this.comment,
+      this.attachment = const [],
+      this.createdAt});
+
+  factory BookingReview.fromJson(Map<String, dynamic> json) {
+    final rawAttachment = json['attachment'];
+    return BookingReview(
+      id: int.tryParse('${json['id']}'),
+      rating: double.tryParse('${json['rating']}')?.round(),
+      comment: json['comment']?.toString(),
+      attachment: rawAttachment is List
+          ? rawAttachment.map((e) => e.toString()).toList()
+          : const [],
+      createdAt: json['created_at']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'rating': rating,
+        'comment': comment,
+        'attachment': attachment,
+        'created_at': createdAt,
+      };
 }
 
 class User {

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:sixvalley_vendor_app/view/base/custom_snackbar.dart';
 
 import 'package:flutter/material.dart';
 // import 'package:flutter_sixvalley_ecommerce/data/model/response/kyc_model.dart';
@@ -674,7 +675,7 @@ class _KYCScreenState extends State<KYCScreen> {
       );
 
 
-      Fluttertoast.showToast(msg: "Uploading Image");
+      Fluttertoast.showToast(gravity: ToastGravity.TOP, msg: "Uploading Image");
       if (cropFile != null) {
         if (typeImage == "panf") {
           _panimagef = File(cropFile!.path);
@@ -695,7 +696,7 @@ class _KYCScreenState extends State<KYCScreen> {
 
   loginUser() async {
     if (verified == 1) {
-      Fluttertoast.showToast(msg: "Already Verified");
+      Fluttertoast.showToast(gravity: ToastGravity.TOP, msg: "Already Verified");
       return;
     }
 
@@ -710,65 +711,29 @@ class _KYCScreenState extends State<KYCScreen> {
       String panNumberField = panNumber.text.trim();
       String addharNumberField = addharNumber.text.trim();
       if (userNameField.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter username"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter username", context, isError: true);
       } else if (bankNameField.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter Bank Name"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter Bank Name", context, isError: true);
       } else if (accountNumberField.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter Account Number"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter Account Number", context, isError: true);
       } else if (ifscCodeField.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter IFSC Code"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter IFSC Code", context, isError: true);
       } else if (accountTypeField.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter accountTypeField"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter accountTypeField", context, isError: true);
       } else if (accountTypeField.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter accountTypeField"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter accountTypeField", context, isError: true);
       } else if (nominiNumberField.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter accountTypeField"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter accountTypeField", context, isError: true);
       } else if (relationNumberField.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter accountTypeField"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter accountTypeField", context, isError: true);
       } else if (panNumberField.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter Pan Number"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter Pan Number", context, isError: true);
       } else if (panNumberField.length != 10) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter valid Pan Number "),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter valid Pan Number ", context, isError: true);
       } else if (addharNumberField.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter Aadhaar"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter Aadhaar", context, isError: true);
       } else if (addharNumberField.length != 12) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text("Please Enter valid Aadhaar"),
-          backgroundColor: Colors.red,
-        ));
+        showCustomSnackBar("Please Enter valid Aadhaar", context, isError: true);
       } else {
         KYCModel register = KYCModel();
         register.user_id = int.parse("25");
@@ -785,7 +750,7 @@ class _KYCScreenState extends State<KYCScreen> {
             .updateKYC(register, _panimagef, _aadharimagef, _aadharimageb,
                 _accountimageb, "")
             .then((value) {
-          Fluttertoast.showToast(msg: "Profile Updated Successfully");
+          Fluttertoast.showToast(gravity: ToastGravity.TOP, msg: "Profile Updated Successfully");
 
           Navigator.pop(context);
         });

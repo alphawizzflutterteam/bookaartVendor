@@ -40,6 +40,20 @@ class TransactionProvider extends ChangeNotifier {
   int _transactionTypeIndex = 0;
   int get transactionTypeIndex => _transactionTypeIndex;
 
+  /// API status for a withdraw-history filter index.
+  String statusForIndex(int index) {
+    switch (index) {
+      case 1:
+        return 'pending';
+      case 2:
+        return 'approve';
+      case 3:
+        return 'deny';
+      default:
+        return 'all';
+    }
+  }
+
   void setIndex(BuildContext context, int index) {
     _transactionTypeIndex = index;
     if (_transactionTypeIndex == 0) {

@@ -75,6 +75,7 @@ class _InboxScreenState extends State<InboxScreen> {
                             },
                             child: SingleChildScrollView(
                               controller: _scrollController,
+                              physics: const AlwaysScrollableScrollPhysics(),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: Dimensions.paddingSizeDefault,
@@ -108,7 +109,22 @@ class _InboxScreenState extends State<InboxScreen> {
                             ),
                           ),
                         )
-                      : const Expanded(child: NoDataScreen())
+                      : Expanded(
+                          child: RefreshIndicator(
+                            onRefresh: () async {
+                              await chatProvider.getConversations(context, 1,
+                                  reload: true);
+                              await chatProvider.getUnreadCount();
+                            },
+                            child: ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: const [
+                                SizedBox(height: 80),
+                                NoDataScreen(),
+                              ],
+                            ),
+                          ),
+                        )
                   : Expanded(
                       child: CustomLoader(
                         height: MediaQuery.of(context).size.height - 500,

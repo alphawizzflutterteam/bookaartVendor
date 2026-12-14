@@ -245,12 +245,6 @@ class RegistrationPhoneField extends StatelessWidget {
                     color: RegistrationFormStyles.labelColor,
                   ),
                 ),
-                SizedBox(width: 4),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color: RegistrationFormStyles.subtitleColor,
-                ),
               ],
             ),
           ),

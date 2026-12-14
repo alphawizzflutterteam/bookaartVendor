@@ -33,13 +33,13 @@ class _WithdrawBalanceWidgetState extends State<WithdrawBalanceWidget> {
         500;
 
     if (wallet == null) {
-      Fluttertoast.showToast(
+      Fluttertoast.showToast(gravity: ToastGravity.TOP,
         msg: 'Wallet balance not available. Please try again.',
       );
       return;
     }
     if (balance <= maintain) {
-      Fluttertoast.showToast(
+      Fluttertoast.showToast(gravity: ToastGravity.TOP,
         msg:
             'Please maintain amount greater than ₹${maintain.toStringAsFixed(0)}',
       );
@@ -54,10 +54,45 @@ class _WithdrawBalanceWidgetState extends State<WithdrawBalanceWidget> {
     ).then((_) => seller.getSellerInfo());
   }
 
+  Widget _miniStat(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.85),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<ProfileProvider>(builder: (context, seller, _) {
       final balance = seller.userInfoModel?.wallet?.totalEarning ?? 0.0;
+      final pending = seller.userInfoModel?.wallet?.pendingWithdraw ?? 0.0;
+      final withdrawn = seller.userInfoModel?.wallet?.withdrawn ?? 0.0;
 
       return Container(
         margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -122,7 +157,27 @@ class _WithdrawBalanceWidgetState extends State<WithdrawBalanceWidget> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            // Track money already requested / paid out.
+            Row(
+              children: [
+                Expanded(
+                  child: _miniStat(
+                    getTranslated('pending_withdraw', context) ??
+                        'Pending Withdraw',
+                    PriceConverter.convertPrice(context, pending),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _miniStat(
+                    getTranslated('withdrawn', context) ?? 'Withdrawn',
+                    PriceConverter.convertPrice(context, withdrawn),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               height: 48,
