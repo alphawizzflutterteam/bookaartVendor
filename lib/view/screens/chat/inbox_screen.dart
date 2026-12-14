@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:sixvalley_vendor_app/data/model/response/chat_model.dart';
 import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
 import 'package:sixvalley_vendor_app/provider/chat_provider.dart';
 import 'package:sixvalley_vendor_app/utill/color_resources.dart';
@@ -27,94 +26,96 @@ class InboxScreen extends StatefulWidget {
 
 class _InboxScreenState extends State<InboxScreen> {
   final ScrollController _scrollController = ScrollController();
+  Timer? _timer;
 
   @override
   void initState() {
-    Provider.of<ChatProvider>(context, listen: false).getChatList(context, 1);
-    startTimer();
     super.initState();
+    final chat = Provider.of<ChatProvider>(context, listen: false);
+    chat.getConversations(context, 1);
+    chat.getUnreadCount();
+    _timer = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (!mounted) return;
+      // Silent refresh — do not clear list (prevents blank UI on 429).
+      chat.getConversations(context, 1, silent: true);
+      chat.getUnreadCount();
+    });
   }
 
-  late Timer _timer;
-  int _start = 10;
-  void startTimer() {
-    const oneSec = Duration(seconds: 5);
-    _timer = Timer.periodic(
-      oneSec,
-      (Timer timer) {
-        print("chatdata______");
-        Provider.of<ChatProvider>(context, listen: false)
-            .getChatList(context, 1);
-      },
-    );
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _scrollController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: ColorResources.getIconBg(context),
-      appBar: CustomAppBar(title: getTranslated('inbox', context)),
+      appBar: CustomAppBar(
+        title: getTranslated('inbox', context),
+        isBackButtonExist: widget.isBackButtonExist,
+      ),
       body: Consumer<ChatProvider>(
         builder: (context, chatProvider, child) {
-          return Column(children: [
-            Container(
-                padding: const EdgeInsets.symmetric(
-                    vertical: Dimensions.paddingSizeExtraSmall),
-                child: const ChatHeader()),
-            chatProvider.chatModel != null
-                ? (chatProvider.chatModel!.chat != null &&
-                        chatProvider.chatModel!.chat!.isNotEmpty)
-                    ? Expanded(
-                        child: RefreshIndicator(
-                          onRefresh: () async {
-                            chatProvider.getChatList(context, 1);
-                          },
-                          child: Scrollbar(
-                              child: SingleChildScrollView(
-                                  controller: _scrollController,
-                                  child: Center(
-                                      child: SizedBox(
-                                          width: 1170,
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: Dimensions
-                                                    .paddingSizeDefault),
-                                            child: PaginatedListView(
-                                              reverse: false,
-                                              scrollController:
-                                                  _scrollController,
-                                              onPaginate: (int? offset) =>
-                                                  chatProvider.getChatList(
-                                                      context, offset!,
-                                                      reload: false),
-                                              totalSize: chatProvider
-                                                  .chatModel!.totalSize,
-                                              offset: int.parse(chatProvider
-                                                  .chatModel!.offset!),
-                                              enabledPagination:
-                                                  chatProvider.chatModel ==
-                                                      null,
-                                              itemView: ListView.builder(
-                                                itemCount: chatProvider
-                                                    .chatModel!.chat!.length,
-                                                padding: EdgeInsets.zero,
-                                                physics:
-                                                    const NeverScrollableScrollPhysics(),
-                                                shrinkWrap: true,
-                                                itemBuilder: (context, index) {
-                                                  return ChatCardWidget(
-                                                      chat: chatProvider.chatModel!.chat![index]);
-                                                },
-                                              ),
-                                            ),
-                                          ))))),
-                        ),
-                      )
-                    : const Expanded(child: NoDataScreen())
-                : Expanded(
-                    child: CustomLoader(
-                        height: MediaQuery.of(context).size.height - 500)),
-          ]);
+          final conversations = chatProvider.filteredConversations;
+
+          return Column(
+            children: [
+              const ChatHeader(),
+              chatProvider.conversationModel != null
+                  ? conversations.isNotEmpty
+                      ? Expanded(
+                          child: RefreshIndicator(
+                            onRefresh: () async {
+                              await chatProvider.getConversations(context, 1,
+                                  reload: true);
+                              await chatProvider.getUnreadCount();
+                            },
+                            child: SingleChildScrollView(
+                              controller: _scrollController,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: Dimensions.paddingSizeDefault,
+                                ),
+                                child: PaginatedListView(
+                                  reverse: false,
+                                  scrollController: _scrollController,
+                                  onPaginate: (int? offset) => chatProvider
+                                      .getConversations(context, offset!),
+                                  totalSize:
+                                      chatProvider.conversationModel!.totalSize,
+                                  offset: int.tryParse(chatProvider
+                                              .conversationModel!.offset ??
+                                          '1') ??
+                                      1,
+                                  enabledPagination: true,
+                                  itemView: ListView.builder(
+                                    itemCount: conversations.length,
+                                    padding: EdgeInsets.zero,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    shrinkWrap: true,
+                                    itemBuilder: (context, index) {
+                                      return ChatCardWidget(
+                                        conversation: conversations[index],
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : const Expanded(child: NoDataScreen())
+                  : Expanded(
+                      child: CustomLoader(
+                        height: MediaQuery.of(context).size.height - 500,
+                      ),
+                    ),
+            ],
+          );
         },
       ),
     );

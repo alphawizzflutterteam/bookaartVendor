@@ -33,8 +33,10 @@ class _QuantityUpdateDialogState extends State<QuantityUpdateDialog> {
   int addColor = 0;
 
   void _load(){
-    String languageCode = Provider.of<LocalizationProvider>(context, listen: false).locale.countryCode == 'US'?
-    'en':Provider.of<LocalizationProvider>(context, listen: false).locale.countryCode!.toLowerCase();
+    String languageCode = Provider.of<LocalizationProvider>(context, listen: false)
+            .locale
+            .languageCode ??
+        'en';
     Provider.of<SplashProvider>(context,listen: false).getColorList();
     Provider.of<SellerProvider>(context,listen: false).getAttributeList(context, widget.product, languageCode);
   }

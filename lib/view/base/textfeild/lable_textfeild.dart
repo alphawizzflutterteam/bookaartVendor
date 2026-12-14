@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../utill/color_resources.dart';
 import '../../../utill/styles.dart';
 
-class LabeledTextField extends StatelessWidget {
+class LabeledTextField extends StatefulWidget {
   final String label;
   final String hint;
   final TextEditingController? controller;
@@ -16,9 +16,8 @@ class LabeledTextField extends StatelessWidget {
   final int? maxLength;
   final TextInputAction? textInputAction;
 
-
-  const LabeledTextField({Key? key,
-
+  const LabeledTextField({
+    Key? key,
     required this.label,
     required this.hint,
     required this.controller,
@@ -28,9 +27,27 @@ class LabeledTextField extends StatelessWidget {
     this.enabled = true,
     this.obSecure = false,
     this.textInputAction,
-    this.maxLength
-
+    this.maxLength,
   }) : super(key: key);
+
+  @override
+  State<LabeledTextField> createState() => _LabeledTextFieldState();
+}
+
+class _LabeledTextFieldState extends State<LabeledTextField> {
+  late bool _obscureText;
+
+  @override
+  void initState() {
+    super.initState();
+    _obscureText = widget.obSecure;
+  }
+
+  void _toggleObscureText() {
+    setState(() {
+      _obscureText = !_obscureText;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,8 +55,8 @@ class LabeledTextField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label,
-          style:  TextStyle(
+          widget.label,
+          style: TextStyle(
             color: ColorResources.textColor,
             fontSize: 16,
           ),
@@ -47,7 +64,7 @@ class LabeledTextField extends StatelessWidget {
         const SizedBox(height: 3),
         Container(
           decoration: BoxDecoration(
-            color:ColorResources.white,
+            color: ColorResources.white,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: ColorResources.borderColor,
@@ -58,32 +75,30 @@ class LabeledTextField extends StatelessWidget {
                 color: ColorResources.borderColor.withOpacity(0.24),
                 blurRadius: 2,
                 spreadRadius: 0,
-                offset: Offset(0, 1),
+                offset: const Offset(0, 1),
               ),
             ],
           ),
           child: TextField(
-            controller: controller,
-            enabled: enabled,
+            controller: widget.controller,
+            enabled: widget.enabled,
             cursorColor: Theme.of(context).primaryColor,
-            keyboardType: keyboardType,
-            textInputAction: textInputAction ?? TextInputAction.next,
-            inputFormatters: inputFormatters,
-            onChanged: onChanged,
-            maxLength: maxLength,
-            obscureText: obSecure,
-
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.textInputAction ?? TextInputAction.next,
+            inputFormatters: widget.inputFormatters,
+            onChanged: widget.onChanged,
+            maxLength: widget.maxLength,
+            obscureText: widget.obSecure ? _obscureText : false,
             decoration: InputDecoration(
-              hintText: hint,
+              hintText: widget.hint,
               hintStyle: titilliumRegular.copyWith(
                 color: Theme.of(context).hintColor,
                 fontSize: 16,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide.none
+                borderSide: BorderSide.none,
               ),
-
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
                 borderSide: BorderSide(
@@ -91,26 +106,35 @@ class LabeledTextField extends StatelessWidget {
                   width: 1.0,
                 ),
               ),
-
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(
+                borderSide: const BorderSide(
                   color: Colors.red,
                   width: 1,
                 ),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(
+                borderSide: const BorderSide(
                   color: Colors.redAccent,
                   width: 1.5,
                 ),
               ),
-
+              suffixIcon: widget.obSecure
+                  ? GestureDetector(
+                      onTap: _toggleObscureText,
+                      child: Icon(
+                        _obscureText ? Icons.visibility_off : Icons.visibility,
+                        size: 20,
+                      ),
+                    )
+                  : null,
+              suffixIconConstraints: widget.obSecure
+                  ? const BoxConstraints(minWidth: 50, minHeight: 20)
+                  : null,
               counterText: '',
-              // border: InputBorder.none,
               contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
           ),
         ),

@@ -16,6 +16,8 @@ class RegisterModel {
   String? sellerCategory;
   String? sellerSubCategory;
   String? aadharNumber;
+  String? referalCode;
+  String? gender;
   RegisterModel(
       {this.fName,
       this.deviceToken,
@@ -30,5 +32,10 @@ class RegisterModel {
       this.city,
       this.state,
       this.zipCode,
-      this.gstNumber, this.aadharNumber,this.sellerCategory,this.sellerSubCategory});
+      this.gstNumber,
+      this.aadharNumber,
+      this.sellerCategory,
+      this.sellerSubCategory,
+      this.referalCode,
+      this.gender});
 }

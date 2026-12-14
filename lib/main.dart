@@ -10,6 +10,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:sixvalley_vendor_app/localization/app_localization.dart';
+import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
+import 'package:sixvalley_vendor_app/provider/InAppUpdate.dart';
 import 'package:sixvalley_vendor_app/provider/auth_provider.dart';
 import 'package:sixvalley_vendor_app/provider/bank_info_provider.dart';
 import 'package:sixvalley_vendor_app/provider/bottom_menu_provider.dart';
@@ -21,6 +23,7 @@ import 'package:sixvalley_vendor_app/provider/delivery_man_provider.dart';
 import 'package:sixvalley_vendor_app/provider/emergency_contact_provider.dart';
 import 'package:sixvalley_vendor_app/provider/language_provider.dart';
 import 'package:sixvalley_vendor_app/provider/localization_provider.dart';
+import 'package:sixvalley_vendor_app/provider/notification_provider.dart';
 import 'package:sixvalley_vendor_app/provider/order_provider.dart';
 import 'package:sixvalley_vendor_app/provider/product_provider.dart';
 import 'package:sixvalley_vendor_app/provider/product_review_provider.dart';
@@ -40,15 +43,31 @@ import 'package:sixvalley_vendor_app/view/screens/splash/splash_screen.dart';
 import 'package:sizer/sizer.dart';
 
 import 'di_container.dart' as di;
+import 'helper/navigator_service.dart';
 import 'notification/my_notification.dart';
+
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  print("Handling background message: ${message.messageId}");
+}
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
     FlutterLocalNotificationsPlugin();
-final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   HttpOverrides.global = MyHttpOverrides();
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
+    systemNavigationBarColor: Colors.white,
+    systemNavigationBarIconBrightness: Brightness.dark,
+  ));
   await Firebase.initializeApp();
   await FlutterDownloader.initialize(debug: true, ignoreSsl: true);
   await di.init();
@@ -68,9 +87,10 @@ Future<void> main() async {
       orderID = int.tryParse(payload);
     }
   }
+  LocalNotificationService.initialize();
 
-  await MyNotification.initialize(flutterLocalNotificationsPlugin);
-  FirebaseMessaging.onBackgroundMessage(myBackgroundMessageHandler);
+  // await MyNotification.initialize(flutterLocalNotificationsPlugin);
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   try {
     String? token = await FirebaseMessaging.instance.getToken();
     print("-----------token:-----${token}");
@@ -86,14 +106,19 @@ Future<void> main() async {
       ChangeNotifierProvider(
           create: (context) => di.sl<LocalizationProvider>()),
       ChangeNotifierProvider(create: (context) => di.sl<AuthProvider>()),
+      ChangeNotifierProvider(create: (context) => di.sl<InAppUpdateProvider>()),
       ChangeNotifierProvider(create: (context) => di.sl<ProfileProvider>()),
       ChangeNotifierProvider(create: (context) => di.sl<ShopProvider>()),
       ChangeNotifierProvider(create: (context) => di.sl<OrderProvider>()),
       ChangeNotifierProvider(create: (context) => di.sl<BankInfoProvider>()),
       ChangeNotifierProvider(create: (context) => di.sl<ChatProvider>()),
+      ChangeNotifierProvider(
+          create: (context) => di.sl<NotificationProvider>()),
       ChangeNotifierProvider(create: (context) => di.sl<BusinessProvider>()),
       ChangeNotifierProvider(create: (context) => di.sl<TransactionProvider>()),
       ChangeNotifierProvider(create: (context) => di.sl<SellerProvider>()),
+      // ChangeNotifierProvider(create: (context) => di.sl<JobProvider>()),
+      // ChangeNotifierProvider(create: (context) => di.sl<AcademicProvider>()),
       ChangeNotifierProvider(create: (context) => di.sl<ProductProvider>()),
       ChangeNotifierProvider(
           create: (context) => di.sl<ProductReviewProvider>()),
@@ -138,11 +163,13 @@ class _MyAppState extends State<MyApp> {
           context: Get.context!,
           builder: (BuildContext context) {
             return AlertDialog(
-              title: Text("New Order Arrived"),
-              content: Text("You have a new order!"),
+              title: Text(getTranslated('new_order_arrived', context) ??
+                  'New Order Arrived'),
+              content: Text(getTranslated('new_order_message', context) ??
+                  'You have a new order!'),
               actions: <Widget>[
                 TextButton(
-                  child: Text("OK"),
+                  child: Text(getTranslated('ok', context) ?? 'OK'),
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
@@ -198,8 +225,8 @@ class _MyAppState extends State<MyApp> {
 }
 
 class Get {
-  static BuildContext? get context => navigatorKey.currentContext;
-  static NavigatorState? get navigator => navigatorKey.currentState;
+  static BuildContext? get context => AppNavigator.context;
+  static NavigatorState? get navigator => AppNavigator.navigator;
 }
 
 class MyHttpOverrides extends HttpOverrides {

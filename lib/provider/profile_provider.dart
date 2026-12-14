@@ -1,21 +1,25 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:sixvalley_vendor_app/data/model/body/seller_body.dart';
 import 'package:sixvalley_vendor_app/data/model/response/base/api_response.dart';
 import 'package:sixvalley_vendor_app/data/model/response/response_model.dart';
+import 'package:sixvalley_vendor_app/data/model/response/referral_history_model.dart';
 import 'package:sixvalley_vendor_app/data/model/response/seller_info.dart';
 import 'package:sixvalley_vendor_app/data/model/response/withdraw_model.dart';
 import 'package:sixvalley_vendor_app/data/repository/profile_repo.dart';
 import 'package:sixvalley_vendor_app/helper/api_checker.dart';
-import 'package:http/http.dart' as http;
 import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
 import 'package:sixvalley_vendor_app/main.dart';
+import 'package:sixvalley_vendor_app/provider/transaction_provider.dart';
 import 'package:sixvalley_vendor_app/view/base/custom_snackbar.dart';
 import 'package:sixvalley_vendor_app/view/screens/Subcriptionplans/app_token_data.dart';
 
 import '../data/model/response/kyc_model.dart';
+import 'package:provider/provider.dart';
 
 class ProfileProvider with ChangeNotifier {
   final ProfileRepo? profileRepo;
@@ -34,19 +38,45 @@ class ProfileProvider with ChangeNotifier {
   bool get isDeleting => _isDeleting;
   bool _isLoading = false;
   bool get isLoading => _isLoading;
+  bool _isReferralHistoryLoading = false;
+  bool get isReferralHistoryLoading => _isReferralHistoryLoading;
+  ReferralHistoryModel? _referralHistory;
+  ReferralHistoryModel? get referralHistory => _referralHistory;
 
   WithdrawModel? withdrawModel;
   List<WithdrawModel> methodList = [];
   int? methodSelectedIndex = 0;
   List<int?> methodsIds = [];
+  int _subscriptionStatus = 0;
+  int get subscriptionStatus => _subscriptionStatus;
+  bool get isSubscribed => _subscriptionStatus == 1;
+  Future<ResponseModel>? _sellerInfoInFlight;
 
   Future<ResponseModel> getSellerInfo() async {
+    // Deduplicate parallel / rapid seller-info calls (prevents 429).
+    if (_sellerInfoInFlight != null) return _sellerInfoInFlight!;
+    _sellerInfoInFlight = _fetchSellerInfo();
+    try {
+      return await _sellerInfoInFlight!;
+    } finally {
+      _sellerInfoInFlight = null;
+    }
+  }
+
+  Future<ResponseModel> _fetchSellerInfo() async {
+    _isLoading = true;
+    notifyListeners();
     ResponseModel responseModel;
     ApiResponse apiResponse = await profileRepo!.getSellerInfo();
     if (apiResponse.response != null &&
         apiResponse.response!.statusCode == 200) {
       _userInfoModel = SellerModel.fromJson(apiResponse.response!.data);
       _userId = _userInfoModel!.id;
+      final isSub = _userInfoModel!.isSubscribed ?? 0;
+      final subscription = _userInfoModel!.subscription ?? 0;
+      final planStatus = _userInfoModel!.planStatus ?? 0;
+      _subscriptionStatus =
+          (isSub == 1 || subscription > 0 || planStatus == 1) ? 1 : 0;
       await MyToken.setUserID(_userId.toString());
       await MyToken.setUserType(_userInfoModel!.type ?? '');
       _profileImage = _userInfoModel!.image;
@@ -64,8 +94,34 @@ class ProfileProvider with ChangeNotifier {
       responseModel = ResponseModel(false, errorMessage);
       ApiChecker.checkApi(apiResponse);
     }
+    _isLoading = false;
     notifyListeners();
     return responseModel;
+  }
+
+  Future<void> getReferralHistory() async {
+    _isReferralHistoryLoading = true;
+    notifyListeners();
+    ApiResponse apiResponse = await profileRepo!.getReferralHistory();
+    if (apiResponse.response != null &&
+        apiResponse.response!.statusCode == 200) {
+      final body = apiResponse.response!.data;
+      Map<String, dynamic>? data;
+      if (body is Map<String, dynamic>) {
+        if (body['data'] is Map<String, dynamic>) {
+          data = body['data'] as Map<String, dynamic>;
+        } else {
+          data = body;
+        }
+      }
+      if (data != null) {
+        _referralHistory = ReferralHistoryModel.fromJson(data);
+      }
+    } else {
+      ApiChecker.checkApi(apiResponse);
+    }
+    _isReferralHistoryLoading = false;
+    notifyListeners();
   }
 
   Future<KYCModel?> getUserKYC(BuildContext context, String userId) async {
@@ -115,14 +171,40 @@ class ProfileProvider with ChangeNotifier {
     return responseModel;
   }
 
-  Future<ResponseModel> updateUserInfo(SellerModel updateUserModel,
-      SellerBody seller, File? file, String token, String password) async {
+  Future<ResponseModel> updateUserInfo(
+    SellerModel updateUserModel,
+    SellerBody seller,
+    File? file,
+    String token,
+    String password,
+    List<File> multipleFiles,
+    List<File> pdfFiles,
+    List<String> availability, {
+    String facebook = '',
+    String twitter = '',
+    String instagram = '',
+    String youtube = '',
+    String website = '',
+  }) async {
     _isLoading = true;
     notifyListeners();
-
+    print("deeeeeeeeedddddd $multipleFiles");
     ResponseModel responseModel;
-    http.StreamedResponse response = await profileRepo!
-        .updateProfile(updateUserModel, seller, file, token, password);
+    http.StreamedResponse response = await profileRepo!.updateProfile(
+      updateUserModel,
+      seller,
+      file,
+      token,
+      password,
+      multipleFiles,
+      pdfFiles,
+      availability,
+      facebook: facebook,
+      twitter: twitter,
+      instagram: instagram,
+      youtube: youtube,
+      website: website,
+    );
     _isLoading = false;
     if (response.statusCode == 200) {
       String message = 'Success';
@@ -142,6 +224,32 @@ class ProfileProvider with ChangeNotifier {
     return responseModel;
   }
 
+  Future<ResponseModel> changePassword(String newPassword) async {
+    if (_userInfoModel == null) {
+      return ResponseModel(false, 'User info not loaded');
+    }
+
+    _isLoading = true;
+    notifyListeners();
+
+    final apiResponse =
+        await profileRepo!.changePassword(newPassword, _userInfoModel!);
+
+    _isLoading = false;
+    ResponseModel responseModel;
+    if (apiResponse.response != null &&
+        apiResponse.response!.statusCode == 200) {
+      responseModel = ResponseModel(true, 'Success');
+    } else {
+      responseModel = ResponseModel(
+        false,
+        apiResponse.error?.toString() ?? 'Failed to change password',
+      );
+    }
+    notifyListeners();
+    return responseModel;
+  }
+
   List<String> inputValueList = [];
   bool validityCheck = false;
 
@@ -155,28 +263,37 @@ class ProfileProvider with ChangeNotifier {
     }
   }
 
-  Future<ApiResponse> updateBalance(
-      String balance, BuildContext context) async {
+  Future<ApiResponse> updateBalance({
+    required String holderName,
+    required String bankName,
+    required String branch,
+    required String accountNo,
+    required String ifscCode,
+    required String amount,
+    required BuildContext context,
+  }) async {
     _isLoading = true;
     notifyListeners();
 
-    for (TextEditingController textEditingController
-        in inputFieldControllerList) {
-      inputValueList.add(textEditingController.text.trim());
-    }
     ApiResponse apiResponse = await profileRepo!.withdrawBalance(
-        keyList, inputValueList, methodList[methodSelectedIndex!].id, balance);
+      holderName: holderName,
+      bankName: bankName,
+      branch: branch,
+      accountNo: accountNo,
+      ifscCode: ifscCode,
+      amount: amount,
+    );
     if (kDebugMode) {
       print(
-          '$balance/${keyList.toString()}/${inputValueList.toString()}/${methodList[methodSelectedIndex!].id}');
+          'withdraw => holder:$holderName bank:$bankName branch:$branch account:$accountNo ifsc:$ifscCode amount:$amount');
     }
 
     if (apiResponse.response != null &&
         apiResponse.response!.statusCode == 200) {
       Navigator.pop(Get.context!);
-      inputValueList.clear();
-      inputFieldControllerList.clear();
-      getSellerInfo();
+      await getSellerInfo();
+      await Provider.of<TransactionProvider>(Get.context!, listen: false)
+          .getTransactionList(Get.context!, 'all', '', '');
       _isLoading = false;
       showCustomSnackBar(
           getTranslated('withdraw_request_sent_successfully', Get.context!),
@@ -185,6 +302,7 @@ class ProfileProvider with ChangeNotifier {
           isError: false);
     } else {
       _isLoading = false;
+      ApiChecker.checkApi(apiResponse);
     }
 
     notifyListeners();
@@ -249,15 +367,24 @@ class ProfileProvider with ChangeNotifier {
     methodList = [];
     methodsIds = [];
     ApiResponse response = await profileRepo!.getDynamicWithDrawMethod();
-    if (response.response!.statusCode == 200) {
-      response.response!.data
-          .forEach((method) => methodList.add(WithdrawModel.fromJson(method)));
-      methodSelectedIndex = 0;
-      getInputFieldList();
-      for (int index = 0; index < methodList.length; index++) {
-        methodsIds.add(methodList[index].id);
+    if (response.response != null && response.response!.statusCode == 200) {
+      final data = response.response!.data;
+      final List methods = data is List
+          ? data
+          : (data is Map && data['data'] is List)
+              ? data['data'] as List
+              : [];
+      for (final method in methods) {
+        methodList.add(WithdrawModel.fromJson(method));
       }
-    } else {
+      if (methodList.isNotEmpty) {
+        methodSelectedIndex = 0;
+        setMethodTypeIndex(0, notify: false);
+        for (int index = 0; index < methodList.length; index++) {
+          methodsIds.add(methodList[index].id);
+        }
+      }
+    } else if (response.response != null) {
       ApiChecker.checkApi(response);
     }
 

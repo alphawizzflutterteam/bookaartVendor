@@ -1,10 +1,15 @@
 import 'dart:convert';
 import 'dart:developer';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sixvalley_vendor_app/provider/profile_provider.dart';
 import 'package:sixvalley_vendor_app/utill/app_constants.dart';
+import 'package:sixvalley_vendor_app/view/base/booking_action_confirmation_dialog.dart';
 import 'package:sixvalley_vendor_app/view/screens/Subcriptionplans/MyBookingDetails.dart';
+
 import '../../../localization/language_constrants.dart';
 import '../../base/custom_app_bar.dart';
 import '../Service/MyBookingModel.dart';
@@ -24,6 +29,9 @@ class _MyBookingPageState extends State<MyBookingPage> {
   void initState() {
     super.initState();
     getBookingHistory();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<ProfileProvider>(context, listen: false).getSellerInfo();
+    });
   }
 
   Future<void> _refresh() async {
@@ -33,31 +41,13 @@ class _MyBookingPageState extends State<MyBookingPage> {
 
   Future<void> showConfirmationDialog({
     required BuildContext context,
-    required String title,
-    required String message,
+    required bool isAccept,
     required VoidCallback onConfirm,
   }) async {
-    showDialog(
+    await showBookingActionConfirmation(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(title),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                onConfirm();
-              },
-              child: const Text('Confirm'),
-            ),
-          ],
-        );
-      },
+      isAccept: isAccept,
+      onConfirm: onConfirm,
     );
   }
 
@@ -69,8 +59,7 @@ class _MyBookingPageState extends State<MyBookingPage> {
       setState(() => isLoading = true);
       final headers = {'Authorization': 'Bearer $token'};
       final response = await http.get(
-        Uri.parse(
-            '${AppConstants.baseUrl}/api/v3/seller/services/my_booking'),
+        Uri.parse('${AppConstants.baseUrl}/api/v3/seller/services/my_booking'),
         headers: headers,
       );
 
@@ -144,166 +133,173 @@ class _MyBookingPageState extends State<MyBookingPage> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _refresh,
-          child: isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : bookingServiceList == null ||
-                      bookingServiceList?.data.isEmpty == true
-                  ? const Center(child: Text('No booking found'))
-                  : ListView.builder(
-                      itemCount: bookingServiceList?.data.length ?? 0,
-                      itemBuilder: (context, index) {
-                        final booking = bookingServiceList?.data[index];
+              onRefresh: _refresh,
+              child: isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : bookingServiceList == null ||
+                          bookingServiceList?.data.isEmpty == true
+                      ? const Center(child: Text('No booking found'))
+                      : ListView.builder(
+                          itemCount: bookingServiceList?.data.length ?? 0,
+                          itemBuilder: (context, index) {
+                            final booking = bookingServiceList?.data[index];
 
-                        return InkWell(
-                          onTap: () async {
-                            if (bookingServiceList?.data[index].status == 1 ||
-                                bookingServiceList?.data[index].status == 2) {
-                              // await Navigator.push(
-                              //   context,
-                              //   MaterialPageRoute(
-                              //     builder: (context) => BookingDetailsScreen(
-                              //       bookingData:
-                              //           bookingServiceList?.data[index],
-                              //       status: bookingServiceList
-                              //               ?.data[index].status ??
-                              //           1,
-                              //     ),
-                              //   ),
-                              // );
-                              getBookingHistory();
-                            }
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.blue),
-                                color: Colors.grey.withOpacity(0.2)),
-                            padding: EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 10),
-                            margin: const EdgeInsets.all(10.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Padding(
-                                    padding: const EdgeInsets.only(bottom: 5),
-                                    child: DetailRow(
-                                        label: "Name",
-                                        value: "${booking?.patientName ?? ''}",
-                                        isRequired: false),
-                                  ),
-                                  subtitle: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      DetailRow(
-                                          label: "Number",
-                                          value:
-                                              "${booking?.patientMobile ?? ''}",
-                                          isRequired: false),
-                                      SizedBox(
-                                        height: 5,
+                            return InkWell(
+                              onTap: () async {
+                                if (bookingServiceList?.data[index].status ==
+                                        1 ||
+                                    bookingServiceList?.data[index].status ==
+                                        2) {
+                                  // await Navigator.push(
+                                  //   context,
+                                  //   MaterialPageRoute(
+                                  //     builder: (context) => BookingDetailsScreen(
+                                  //       bookingData:
+                                  //           bookingServiceList?.data[index],
+                                  //       status: bookingServiceList
+                                  //               ?.data[index].status ??
+                                  //           1,
+                                  //     ),
+                                  //   ),
+                                  // );
+                                  getBookingHistory();
+                                }
+                              },
+                              child: Container(
+                                decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.blue),
+                                    color: Colors.grey.withOpacity(0.2)),
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 10),
+                                margin: const EdgeInsets.all(10.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 5),
+                                        child: DetailRow(
+                                            label: "Name",
+                                            value: booking?.patientName ?? '',
+                                            isRequired: false),
                                       ),
-                                      DetailRow(
-                                          label: "Email",
-                                          value:
-                                              "${booking?.patientEmail ?? ''}",
-                                          isRequired: false),
-                                      SizedBox(
-                                        height: 5,
+                                      subtitle: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          DetailRow(
+                                              label: "Number",
+                                              value:
+                                                  booking?.patientMobile ?? '',
+                                              isRequired: false),
+                                          SizedBox(
+                                            height: 5,
+                                          ),
+                                          DetailRow(
+                                              label: "Email",
+                                              value:
+                                                  booking?.patientEmail ?? '',
+                                              isRequired: false),
+                                          SizedBox(
+                                            height: 5,
+                                          ),
+                                          DetailRow(
+                                              label: "Address",
+                                              value:
+                                                  booking?.googleAddress ?? '',
+                                              isRequired: false),
+                                          SizedBox(
+                                            height: 5,
+                                          ),
+                                        ],
                                       ),
-                                      DetailRow(
-                                          label: "Address",
-                                          value:
-                                              "${booking?.googleAddress ?? ''}",
-                                          isRequired: false),
-                                      SizedBox(
-                                        height: 5,
+                                    ),
+                                    if (booking?.status == 1)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 15.0),
+                                        child: const Text("Status: Accepted",
+                                            style: TextStyle(
+                                                color: Colors.green,
+                                                fontSize: 16)),
+                                      )
+                                    else if (booking?.status == 2)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10.0),
+                                        child: const Text("Status: Completed",
+                                            style: TextStyle(
+                                                color: Colors.blue,
+                                                fontSize: 16)),
+                                      )
+                                    else if (booking?.status == 4)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10.0),
+                                        child: const Text("Status: Cancelled",
+                                            style: TextStyle(
+                                                color: Colors.red,
+                                                fontSize: 16)),
+                                      )
+                                    else
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceEvenly,
+                                        children: [
+                                          ElevatedButton(
+                                            onPressed: () {
+                                                    showConfirmationDialog(
+                                                        context: context,
+                                                        isAccept: true,
+                                                        onConfirm: () async {
+                                                          await acceptReject(
+                                                              status: "1",
+                                                              id: booking?.id
+                                                                  .toString(),
+                                                              bookingData:
+                                                                  bookingServiceList
+                                                                          ?.data[
+                                                                      index]);
+                                                        });
+                                                  },
+                                            style: ElevatedButton.styleFrom(
+                                                backgroundColor: Colors.green),
+                                            child: const Text('Accept',
+                                                style: TextStyle(
+                                                    color: Colors.white)),
+                                          ),
+                                          ElevatedButton(
+                                            onPressed: () {
+                                                    showConfirmationDialog(
+                                                      context: context,
+                                                      isAccept: false,
+                                                      onConfirm: () => acceptReject(
+                                                          status: "4",
+                                                          id: booking?.id
+                                                              .toString(),
+                                                          bookingData:
+                                                              bookingServiceList
+                                                                      ?.data[
+                                                                  index]),
+                                                    );
+                                                  },
+                                            style: ElevatedButton.styleFrom(
+                                                backgroundColor: Colors.red),
+                                            child: const Text('Cancel',
+                                                style: TextStyle(
+                                                    color: Colors.white)),
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
+                                  ],
                                 ),
-                                if (booking?.status == 1)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 15.0),
-                                    child: const Text("Status: Accepted",
-                                        style: TextStyle(
-                                            color: Colors.green, fontSize: 16)),
-                                  )
-                                else if (booking?.status == 2)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10.0),
-                                    child: const Text("Status: Completed",
-                                        style: TextStyle(
-                                            color: Colors.blue, fontSize: 16)),
-                                  )
-                                else if (booking?.status == 4)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10.0),
-                                    child: const Text("Status: Cancelled",
-                                        style: TextStyle(
-                                            color: Colors.red, fontSize: 16)),
-                                  )
-                                else
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceEvenly,
-                                    children: [
-                                      ElevatedButton(
-                                        onPressed: () {
-                                          showConfirmationDialog(
-                                              context: context,
-                                              title: 'Accept Booking',
-                                              message:
-                                                  'Are you sure you want to accept this booking?',
-                                              onConfirm: () async {
-                                                var result = await acceptReject(
-                                                    status: "1",
-                                                    id: booking?.id.toString(),
-                                                    bookingData:
-                                                        bookingServiceList
-                                                            ?.data[index]);
-                                              });
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.green),
-                                        child: const Text('Accept',
-                                            style:
-                                                TextStyle(color: Colors.white)),
-                                      ),
-                                      ElevatedButton(
-                                        onPressed: () {
-                                          showConfirmationDialog(
-                                            context: context,
-                                            title: 'Cancel Booking',
-                                            message:
-                                                'Are you sure you want to cancel this booking?',
-                                            onConfirm: () => acceptReject(
-                                                status: "4",
-                                                id: booking?.id.toString(),
-                                                bookingData: bookingServiceList
-                                                    ?.data[index]),
-                                          );
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.red),
-                                        child: const Text('Cancel',
-                                            style:
-                                                TextStyle(color: Colors.white)),
-                                      ),
-                                    ],
-                                  ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                              ),
+                            );
+                          },
+                        ),
         ),
       ),
     );

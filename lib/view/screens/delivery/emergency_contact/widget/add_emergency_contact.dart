@@ -50,6 +50,7 @@ class _AddEmergencyContactState extends State<AddEmergencyContact> {
                     bottom: Dimensions.paddingSizeSmall),
                     child: CustomTextField(
                       border: true,
+                      isNameField: true,
                       hintText: getTranslated('contact_name', context),
                       focusNode: nameFocus,
                       nextNode: phoneFocus,

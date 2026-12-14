@@ -161,10 +161,10 @@ class Customer {
 
   Customer.fromJson(Map<String, dynamic> json) {
     id = json['id'];
-    fName = json['f_name'];
+    fName = (json['f_name'] ?? json['name'])?.toString();
     lName = json['l_name'];
     phone = json['phone'];
-    image = json['image'];
+    image = json['image']?.toString();
     email = json['email'];
   }
 

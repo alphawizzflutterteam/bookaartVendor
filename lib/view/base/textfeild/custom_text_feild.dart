@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sixvalley_vendor_app/utill/app_constants.dart';
 import 'package:sixvalley_vendor_app/utill/dimensions.dart';
 import 'package:sixvalley_vendor_app/utill/styles.dart';
 
@@ -21,6 +22,7 @@ class CustomTextField extends StatefulWidget {
   final FocusNode? nextNode;
   final TextInputAction? textInputAction;
   final bool isPhoneNumber;
+  final bool isNameField;
   final bool isZipCode;
   final bool isValidator;
   final String? validatorMessage;
@@ -51,6 +53,7 @@ class CustomTextField extends StatefulWidget {
     this.nextNode,
     this.textInputAction,
     this.isPhoneNumber = false,
+    this.isNameField = false,
     this.isZipCode = false,
     this.isValidator = false,
     this.validatorMessage,
@@ -97,7 +100,12 @@ class _CustomTextFieldState extends State<CustomTextField> {
         controller: widget.controller,
         maxLines: widget.maxLine ?? 1,
         textCapitalization: widget.capitalization,
-        maxLength: widget.maxSize ?? (widget.isPhoneNumber ? 10 : null),
+        maxLength: widget.maxSize ??
+            (widget.isPhoneNumber
+                ? 10
+                : widget.isNameField
+                    ? AppConstants.nameMaxLength
+                    : null),
         focusNode: widget.focusNode,
         initialValue: null,
         obscureText: widget.isPassword ? _obscureText : false,
@@ -109,8 +117,15 @@ class _CustomTextFieldState extends State<CustomTextField> {
                 FilteringTextInputFormatter.allow(RegExp('[0-9+]'))
               ]
             : widget.isAmount
-                ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))]
-                : null,
+                ? [FilteringTextInputFormatter.digitsOnly]
+                : widget.isNameField
+                    ? [
+                        FilteringTextInputFormatter.allow(
+                            AppConstants.nameInputPattern),
+                        LengthLimitingTextInputFormatter(
+                            AppConstants.nameMaxLength),
+                      ]
+                    : null,
         keyboardType: widget.isAmount
             ? TextInputType.number
             : widget.textInputType ?? TextInputType.text,
@@ -167,9 +182,6 @@ class _CustomTextFieldState extends State<CustomTextField> {
               borderSide: BorderSide(
             color: Theme.of(context).primaryColor,
           )),
-
-
-
           filled: widget.fillColor != null,
           fillColor: widget.fillColor,
           isDense: true,

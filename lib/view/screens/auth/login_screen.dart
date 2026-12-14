@@ -1,23 +1,12 @@
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:http/http.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
 import 'package:sixvalley_vendor_app/provider/auth_provider.dart';
-import 'package:sixvalley_vendor_app/utill/color_resources.dart';
-import 'package:sixvalley_vendor_app/utill/dimensions.dart';
-import 'package:sixvalley_vendor_app/utill/styles.dart';
-import 'package:sixvalley_vendor_app/view/base/custom_button.dart';
 import 'package:sixvalley_vendor_app/view/base/custom_snackbar.dart';
-import 'package:sixvalley_vendor_app/view/screens/auth/registration_screen.dart';
+import 'package:sixvalley_vendor_app/view/screens/auth/registration_phone_screen.dart';
 import 'package:sixvalley_vendor_app/view/screens/dashboard/dashboard_screen.dart';
 import 'package:sixvalley_vendor_app/view/screens/forgetPassword/forget_password_screen.dart';
-import 'package:sms_autofill/sms_autofill.dart';
-
-import '../../../utill/app_constants.dart';
-import '../../base/textfeild/lable_textfeild.dart';
 
 class SignInWidget extends StatefulWidget {
   const SignInWidget({Key? key}) : super(key: key);
@@ -27,15 +16,12 @@ class SignInWidget extends StatefulWidget {
 }
 
 class SignInWidgetState extends State<SignInWidget> {
-  final FocusNode _emailFocus = FocusNode();
-  final FocusNode _passwordFocus = FocusNode();
+  static const Color _purple = Color(0xFF6236B8);
+
   TextEditingController? _mobileController;
   TextEditingController? _passwordController;
   GlobalKey<FormState>? _formKeyLogin;
-  int _secondsRemaining = 60;
-  Timer? _timer;
-  bool _canResend = false;
-  bool otpSent = false;
+  bool _obscurePassword = true;
 
   @override
   void initState() {
@@ -43,440 +29,365 @@ class SignInWidgetState extends State<SignInWidget> {
     _formKeyLogin = GlobalKey<FormState>();
     _mobileController = TextEditingController();
     _passwordController = TextEditingController();
-
-    _mobileController!.text =
-        (Provider.of<AuthProvider>(context, listen: false).getUserEmail());
+    final savedMobile =
+        Provider.of<AuthProvider>(context, listen: false).getUserEmail();
+    if (savedMobile.length == 10) {
+      _mobileController!.text =
+          '${savedMobile.substring(0, 5)} ${savedMobile.substring(5)}';
+    } else {
+      _mobileController!.text = savedMobile;
+    }
     _passwordController!.text =
-        (Provider.of<AuthProvider>(context, listen: false).getUserPassword());
+        Provider.of<AuthProvider>(context, listen: false).getUserPassword();
   }
 
   @override
   void dispose() {
     _mobileController!.dispose();
     _passwordController!.dispose();
-    _timer?.cancel();
     super.dispose();
   }
 
-  void _startTimer() {
-    setState(() {
-      _secondsRemaining = 60;
-      _canResend = false;
-    });
+  Future<void> _handleLogin(AuthProvider authProvider) async {
+    final mobile = _mobileController!.text.replaceAll(RegExp(r'\s'), '');
+    final password = _passwordController!.text.trim();
 
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_secondsRemaining > 1) {
-        setState(() => _secondsRemaining--);
+    if (mobile.isEmpty) {
+      showCustomSnackBar(
+        getTranslated('enter_mobile_number', context) ?? 'Enter Mobile Number',
+        context,
+      );
+      return;
+    }
+    if (mobile.length != 10) {
+      showCustomSnackBar(
+        getTranslated('enter_valid_mobile_number', context) ??
+            'Enter Valid Mobile Number',
+        context,
+      );
+      return;
+    }
+    if (password.isEmpty) {
+      showCustomSnackBar(getTranslated('enter_password', context), context);
+      return;
+    }
+    if (password.length < 6) {
+      showCustomSnackBar(getTranslated('password_should_be', context), context);
+      return;
+    }
+
+    final status = await authProvider.login(
+      context,
+      mobile: mobile,
+      password: password,
+      isOtpLogin: false,
+    );
+
+    if (!mounted) return;
+
+    final responseData = status.response?.data;
+    final hasErrors = responseData is Map &&
+        responseData['errors'] is List &&
+        (responseData['errors'] as List).isNotEmpty;
+    final hasToken = responseData is Map &&
+        !hasErrors &&
+        responseData['token'] != null &&
+        responseData['token'].toString().isNotEmpty;
+
+    if (hasToken) {
+      if (authProvider.isActiveRememberMe) {
+        authProvider.saveUserNumberAndPassword(mobile, password);
       } else {
-        timer.cancel();
-        setState(() => _canResend = true);
+        authProvider.clearUserEmailAndPassword();
       }
-    });
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const DashboardScreen()),
+      );
+    }
   }
-
-  void _resendOtp() {
-    // Your resend OTP logic here
-    print("OTP Resent!");
-    getOtpFromMobileNumber();
-    _startTimer();
-  }
-
-  String _loginMethod = 'password';
 
   @override
   Widget build(BuildContext context) {
-    Provider.of<AuthProvider>(context, listen: false).isActiveRememberMe;
-
     return Consumer<AuthProvider>(
-      builder: (context, authProvider, child) => Form(
-        key: _formKeyLogin,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            children: [
-              /*RadioListTile<String>(
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
-                title: const Text('Login with mobile number and password'),
-                value: 'password',
-                groupValue: _loginMethod,
-                onChanged: (value) {
-                  setState(() {
-                    isOtpReceived = false;
-                    _loginMethod = value!;
-                  });
-                },
-              ),
-              RadioListTile<String>(
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
-                title: const Text('Login with OTP'),
-                value: 'otp',
-                groupValue: _loginMethod,
-                onChanged: (value) {
-                  setState(() {
-                    _loginMethod = value!;
-                  });
-                },
-              ),*/
-              const SizedBox(
-                height: 50,
-              ),
-              LabeledTextField(
-                label: "Phone",
-                hint: "Enter Phone",
-                controller: _mobileController,
-                keyboardType: TextInputType.phone,
-                inputFormatters: [],
-              ),
-              /*Container(
-                  margin: const EdgeInsets.only(
-                      left: Dimensions.paddingSizeLarge,
-                      right: Dimensions.paddingSizeLarge,
-                      bottom: Dimensions.paddingSizeSmall),
-                  child: CustomTextField(
-                    maxLength: 10,
-                    border: true,
-                    prefixIconImage: Images.callIcon,
-                    hintText: 'Enter Mobile Number',
-                    focusNode: _emailFocus,
-                    nextNode: _passwordFocus,
-                    textInputType: TextInputType.phone,
-                    controller: _mobileController,
-                  )),*/
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              _loginMethod != 'password'
-                  ? otpLayout()
-                  : LabeledTextField(
-                      label: "Password",
-                      hint: getTranslated('password_hint', context) ?? "",
-                      controller: _passwordController,
-                      inputFormatters: [],
-                      textInputAction: TextInputAction.done,
-                      obSecure: true,
-                    ),
-
-              /* Container(
-                      margin: const EdgeInsets.only(
-                          left: Dimensions.paddingSizeLarge,
-                          right: Dimensions.paddingSizeLarge,
-                          bottom: Dimensions.paddingSizeDefault),
-                      child: CustomTextField(
-                        border: true,
-                        isPassword: true,
-                        prefixIconImage: Images.lock,
-                        hintText: getTranslated('password_hint', context),
-                        focusNode: _passwordFocus,
-                        textInputAction: TextInputAction.done,
-                        controller: _passwordController,
-                      ),
-                    ),*/
-              _loginMethod != 'password' && otpSent
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _canResend
-                              ? "Didn't receive OTP?"
-                              : "Resend OTP in $_secondsRemaining sec",
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        InkWell(
-                          onTap: _canResend ? _resendOtp : null,
-                          child: const Text("Resend OTP"),
-                        ),
-                      ],
-                    )
-                  : SizedBox.shrink(),
-              _loginMethod != 'password'
-                  ? const SizedBox(
-                      height: 30,
-                    )
-                  : Container(),
-
-              Container(
-                margin: const EdgeInsets.only(
-                    left: 24, top: 5, right: Dimensions.paddingSizeLarge),
-                child: Consumer<AuthProvider>(
-                  builder: (context, authProvider, child) => InkWell(
-                    onTap: () => authProvider.toggleRememberMe(),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: Dimensions.iconSizeDefault,
-                          height: Dimensions.iconSizeDefault,
-                          decoration: BoxDecoration(
-                              color: authProvider.isActiveRememberMe
-                                  ? Theme.of(context).primaryColor
-                                  : Theme.of(context).cardColor,
-                              border: Border.all(
-                                  color: authProvider.isActiveRememberMe
-                                      ? Theme.of(context).primaryColor
-                                      : Theme.of(context)
-                                          .hintColor
-                                          .withOpacity(.5)),
-                              borderRadius: BorderRadius.circular(3)),
-                          child: authProvider.isActiveRememberMe
-                              ? const Icon(Icons.done,
-                                  color: ColorResources.white,
-                                  size: Dimensions.iconSizeSmall)
-                              : const SizedBox.shrink(),
-                        ),
-                        const SizedBox(width: Dimensions.paddingSizeSmall),
-                        Text(
-                          getTranslated('remember_me', context)!,
-                          style: Theme.of(context)
-                              .textTheme
-                              .displayMedium!
-                              .copyWith(
-                                  fontSize: Dimensions.fontSizeDefault,
-                                  color: ColorResources.getHintColor(context)),
-                        ),
-                        const Spacer(),
-                        InkWell(
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const ForgetPasswordScreen(),
-                            ),
-                          ),
-                          child: Text(
-                              getTranslated('forget_password', context)!,
-                              style: robotoRegular.copyWith(
-                                  color: Theme.of(context).primaryColor,
-                                  decoration: TextDecoration.underline)),
-                        ),
-                      ],
-                    ),
+      builder: (context, authProvider, _) {
+        return Form(
+          key: _formKeyLogin,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  getTranslated('welcome_back', context) ?? 'Welcome Back!',
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1A1A1A),
                   ),
                 ),
-              ),
-
-              const SizedBox(height: Dimensions.paddingSizeButton),
-
-              !authProvider.isLoading
-                  ? CommonCustomButton(
-                      onPressed: () async {
-                        String mobile = _mobileController!.text.trim();
-                        String password = _passwordController!.text.trim();
-                        if (mobile.isEmpty) {
-                          showCustomSnackBar(
-                              // getTranslated('enter_email_address', context),
-                              'Enter Mobile Number',
-                              context);
-                        } else if (mobile.length != 10) {
-                          showCustomSnackBar(
-                              "Enter Valid Mobile Number", context);
-                        }
-
-                        // if (_loginMethod != 'password' &&
-                        //     isOtpReceived != true) {
-                        //   getOtpFromMobileNumber();
-                        //   return;
-                        // }
-
-                        // if (_loginMethod != 'password') {
-                        //   if (otp == null || otp!.length != 4) {
-                        //     showCustomSnackBar(
-                        //         "Please Enter valid OTP", context);
-                        //   }
-                        //   else {
-                        //     authProvider
-                        //         .login(context,
-                        //         mobile: mobile,
-                        //         password: password,
-                        //         isOtpLogin: true,
-                        //         otp: otp)
-                        //         .then((status) async {
-                        //       if (status.response!.statusCode == 200) {
-                        //         if (authProvider.isActiveRememberMe) {
-                        //           authProvider.saveUserNumberAndPassword(
-                        //               mobile, password);
-                        //         } else {
-                        //           authProvider.clearUserEmailAndPassword();
-                        //         }
-                        //         Navigator.of(context).pushReplacement(
-                        //             MaterialPageRoute(
-                        //                 builder: (_) =>
-                        //                 const DashboardScreen()));
-                        //       }
-                        //     }); /////
-                        //   }
-                        // } else {
-                        if (password.isEmpty) {
-                          showCustomSnackBar(
-                              getTranslated('enter_password', context),
-                              context);
-                        } else if (password.length < 6) {
-                          showCustomSnackBar(
-                              getTranslated('password_should_be', context),
-                              context);
-                        } else {
-                          authProvider
-                              .login(context,
-                                  mobile: mobile,
-                                  password: password,
-                                  isOtpLogin: false,
-                                  otp: otp)
-                              .then((status) async {
-                            if (status.response!.statusCode == 200) {
-                              if (authProvider.isActiveRememberMe) {
-                                authProvider.saveUserNumberAndPassword(
-                                    mobile, password);
-                              } else {
-                                authProvider.clearUserEmailAndPassword();
-                              }
-                              Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute(
-                                      builder: (_) => const DashboardScreen()));
-                            }
-                          });
-                        }
-                        // }
-                      },
-                      text: _loginMethod == 'password' || isOtpReceived == true
-                          ? getTranslated('login', context)!
-                          : 'Send OTP',
-                    )
-                  : Center(
-                      child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                          Theme.of(context).primaryColor),
-                    )),
-
-              // Provider.of<SplashProvider>(context, listen: false).configModel!.sellerRegistration == "1"?
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                    vertical: Dimensions.paddingSizeDefault),
-                child: InkWell(
-                  onTap: () {
-                    Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => const RegistrationScreen()));
-                  },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        getTranslated('dont_have_an_account', context)!,
-                        style: const TextStyle(color: Colors.black),
-                      ),
-                      const SizedBox(width: Dimensions.paddingSizeSmall),
-                      Text('SignUp',
-                          style: robotoTitleRegular.copyWith(
-                              color: Theme.of(context).primaryColor,
-                              decoration: TextDecoration.underline)),
-                    ],
+                const SizedBox(height: 6),
+                Text(
+                  getTranslated('login_or_signup_continue', context) ??
+                      'Login or signup to continue',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF9E9E9E),
                   ),
                 ),
-              ),
-              // : const SizedBox(),
-
-              /* Padding(
-                padding: const EdgeInsets.symmetric(
-                    vertical: Dimensions.paddingSizeBottomSpace),
-                child: InkWell(
+                const SizedBox(height: 28),
+                Text(
+                  getTranslated('mobile_number', context) ?? 'Mobile Number',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF4A4A4A),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _buildPhoneField(),
+                const SizedBox(height: 20),
+                Text(
+                  getTranslated('password', context) ?? 'Password',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF4A4A4A),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _buildPasswordField(),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: GestureDetector(
                     onTap: () {
                       Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => HtmlViewScreen(
-                                    title: getTranslated(
-                                        'terms_and_condition', context),
-                                    url: Provider.of<SplashProvider>(context,
-                                            listen: false)
-                                        .configModel!
-                                        .termsConditions,
-                                  )));
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ForgetPasswordScreen(),
+                        ),
+                      );
                     },
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(getTranslated('terms_and_condition', context)!,
-                            style: robotoMedium.copyWith(
-                                color: Theme.of(context).primaryColor,
-                                decoration: TextDecoration.underline)),
-                      ],
-                    )),
-              ),*/
-            ],
+                    child: Text(
+                      getTranslated('forget_password_q', context) ??
+                          'Forget Password?',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _purple,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: authProvider.isLoading
+                        ? null
+                        : () => _handleLogin(authProvider),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _purple,
+                      disabledBackgroundColor: _purple.withOpacity(0.6),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: authProvider.isLoading
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            getTranslated('login', context) ?? 'Login',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Center(
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const RegistrationPhoneScreen(),
+                        ),
+                      );
+                    },
+                    child: RichText(
+                      text: TextSpan(
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF9E9E9E),
+                        ),
+                        children: [
+                          TextSpan(
+                            text:
+                                "${getTranslated('dont_have_an_account', context) ?? "Don't have an account?"} ",
+                          ),
+                          TextSpan(
+                            text: getTranslated('signup', context) ?? 'Sign Up',
+                            style: const TextStyle(
+                              color: _purple,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPhoneField() {
+    return Container(
+      height: 52,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+      ),
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                Text('🇮🇳', style: TextStyle(fontSize: 18)),
+                SizedBox(width: 6),
+                Text(
+                  '+91',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1A1A1A),
+                  ),
+                ),
+                SizedBox(width: 4),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: Color(0xFF9E9E9E),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 28,
+            color: const Color(0xFFE8E8E8),
+          ),
+          Expanded(
+            child: TextField(
+              controller: _mobileController,
+              keyboardType: TextInputType.phone,
+              maxLength: 11,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                _PhoneNumberFormatter(),
+              ],
+              decoration: const InputDecoration(
+                counterText: '',
+                hintText: '00000 00000',
+                hintStyle: TextStyle(
+                  color: Color(0xFFBDBDBD),
+                  fontSize: 15,
+                ),
+                border: InputBorder.none,
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPasswordField() {
+    return Container(
+      height: 52,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+      ),
+      child: TextField(
+        controller: _passwordController,
+        obscureText: _obscurePassword,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) {
+          final authProvider =
+              Provider.of<AuthProvider>(context, listen: false);
+          if (!authProvider.isLoading) _handleLogin(authProvider);
+        },
+        decoration: InputDecoration(
+          hintText: '••••••••',
+          hintStyle: const TextStyle(
+            color: Color(0xFFBDBDBD),
+            fontSize: 18,
+            letterSpacing: 2,
+          ),
+          border: InputBorder.none,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          suffixIcon: IconButton(
+            onPressed: () {
+              setState(() => _obscurePassword = !_obscurePassword);
+            },
+            icon: Icon(
+              _obscurePassword
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              color: const Color(0xFFBDBDBD),
+              size: 22,
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  String? otp;
-  bool isOtpReceived = false;
-
-  Widget otpLayout() {
-    if (isOtpReceived != true) {
-      return Container();
+class _PhoneNumberFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\s'), '');
+    if (digits.length > 10) {
+      return oldValue;
     }
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(
-        start: 50.0,
-        end: 50.0,
-      ),
-      child: Center(
-        child: PinFieldAutoFill(
-            decoration: UnderlineDecoration(
-              textStyle: const TextStyle(fontSize: 20, color: Colors.black),
-              colorBuilder: const FixedColorBuilder(Colors.blue),
-            ),
-            currentCode: otp,
-            codeLength: 4,
-            onCodeChanged: (String? code) {
-              otp = code;
-            },
-            onCodeSubmitted: (String code) {
-              otp = code;
-            }),
-      ),
+
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i == 5) buffer.write(' ');
+      buffer.write(digits[i]);
+    }
+
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
-  }
-
-  Future<void> getOtpFromMobileNumber() async {
-    try {
-      var data = {"phone": _mobileController!.text};
-      Response response = await post(
-        Uri.parse("${AppConstants.baseUrl}/api/v3/seller/auth/send-otp"),
-        body: data,
-      ).timeout(
-        const Duration(seconds: 10),
-      );
-
-      print("jahsgahgs ${data.toString()}");
-      var getdata = json.decode(response.body);
-      bool? error = getdata["error"];
-      String? msg = getdata["message"];
-
-      //print(getdata);
-
-      // if(widget.checkForgot == "false"){
-
-      if (msg!.contains('Successfully')) {
-        String otp = getdata['otp'].toString();
-        // setSnackbar(otp.toString());
-        // Fluttertoast.showToast(msg: otp.toString(),
-        //     backgroundColor: colors.primary
-        // );
-        //print("OTP : $otp");
-        setState(() {
-          isOtpReceived = true;
-          _startTimer();
-          otpSent = true;
-        });
-        showCustomSnackBar(msg, context);
-        // settingsProvider.setPrefrence(MOBILE, mobile!);
-        // settingsProvider.setPrefrence(COUNTRY_CODE, countrycode!);
-      } else {
-        showCustomSnackBar(msg, context);
-      }
-    } on TimeoutException catch (_) {
-      showCustomSnackBar("Something went wrong", context);
-    }
   }
 }

@@ -1,8 +1,22 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../../../model/response/base/error_response.dart';
 
 class ApiErrorHandler {
+  static Map<String, dynamic> _normalizeData(dynamic rawData) {
+    if (rawData is Map<String, dynamic>) return rawData;
+    if (rawData is Map) return Map<String, dynamic>.from(rawData);
+    if (rawData is String && rawData.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawData);
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      } catch (_) {}
+    }
+    return {};
+  }
+
   static dynamic getMessage(error) {
     dynamic errorDescription = "";
     if (error is Exception) {
@@ -25,20 +39,32 @@ class ApiErrorHandler {
               break;
             case DioExceptionType.badResponse:
               switch (error.response!.statusCode) {
+                case 429:
+                  errorDescription =
+                      "Too many requests. Please wait a moment and try again.";
+                  break;
                 case 404:
                 case 500:
                 case 503:
                   errorDescription = error.response!.statusMessage;
                   break;
                 default:
-                  ErrorResponse errorResponse =
-                  ErrorResponse.fromJson(error.response!.data);
-                  if (errorResponse.errors != null &&
-                      errorResponse.errors!.isNotEmpty) {
-                    errorDescription = errorResponse;
+                  final responseData = _normalizeData(error.response!.data);
+                  if (responseData.isNotEmpty) {
+                    final errorResponse = ErrorResponse.fromJson(responseData);
+                    if (errorResponse.errors != null &&
+                        errorResponse.errors!.isNotEmpty) {
+                      errorDescription = errorResponse;
+                    } else if (responseData['message'] != null &&
+                        responseData['message'].toString().isNotEmpty) {
+                      errorDescription = responseData['message'].toString();
+                    } else {
+                      errorDescription =
+                          "Failed to load data - status code: ${error.response!.statusCode}";
+                    }
                   } else {
                     errorDescription =
-                    "Failed to load data - status code: ${error.response!.statusCode}";
+                        "Failed to load data - status code: ${error.response!.statusCode}";
                   }
               }
               break;

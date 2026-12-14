@@ -28,6 +28,16 @@ class OrderRepo {
     }
   }
 
+  Future<ApiResponse> getServiceStatistics({String statisticsType = ''}) async {
+    try {
+      final response = await dioClient!.get(
+          '${AppConstants.serviceStatisticsUri}?statistics_type=$statisticsType');
+      return ApiResponse.withSuccess(response);
+    } catch (e) {
+      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+    }
+  }
+
 
 
   Future<ApiResponse> getOrderDetails(String orderID) async {

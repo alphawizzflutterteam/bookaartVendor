@@ -164,6 +164,7 @@ class _DeliveryManInfoState extends State<DeliveryManInfo> {
                           bottom: Dimensions.paddingSizeSmall),
                       child: CustomTextField(
                         border: true,
+                        isNameField: true,
                         hintText: getTranslated('first_name', context),
                         focusNode: deliveryManProvider.firstNameNode,
                         nextNode: deliveryManProvider.lastNameNode,
@@ -179,6 +180,7 @@ class _DeliveryManInfoState extends State<DeliveryManInfo> {
                           bottom: Dimensions.paddingSizeSmall),
                       child: CustomTextField(
                         border: true,
+                        isNameField: true,
                         hintText: getTranslated('last_name', context),
                         focusNode: deliveryManProvider.lastNameNode,
                         nextNode: deliveryManProvider.emailNode,

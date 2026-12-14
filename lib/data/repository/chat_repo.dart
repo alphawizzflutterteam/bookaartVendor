@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sixvalley_vendor_app/data/datasource/remote/dio/dio_client.dart';
 import 'package:sixvalley_vendor_app/data/datasource/remote/exception/api_error_handler.dart';
@@ -9,45 +10,101 @@ class ChatRepo {
   final DioClient? dioClient;
   ChatRepo({required this.dioClient});
 
-  Future<ApiResponse> getChatList(String type, int offset) async {
+  Future<ApiResponse> getConversations(int offset, {int limit = 10}) async {
     try {
-      final response = await dioClient!
-          .get('${AppConstants.cartUri}$type?limit=30&offset=$offset');
-      print("chatghhhhhhhh______${type}");
+      final response = await dioClient!.get(
+        AppConstants.vendorChatConversationsUri,
+        queryParameters: {'limit': limit, 'offset': offset},
+      );
       return ApiResponse.withSuccess(response);
     } catch (e) {
       return ApiResponse.withError(ApiErrorHandler.getMessage(e));
     }
   }
 
-  Future<ApiResponse> searchChat(String type, String search) async {
+  Future<ApiResponse> getConversation(int userId, int offset,
+      {int limit = 20}) async {
     try {
-      final response = await dioClient!
-          .get('${AppConstants.chatSearchUri}$type?search=$search');
+      final response = await dioClient!.get(
+        '${AppConstants.vendorChatConversationUri}/$userId',
+        queryParameters: {'limit': limit, 'offset': offset},
+      );
       return ApiResponse.withSuccess(response);
     } catch (e) {
       return ApiResponse.withError(ApiErrorHandler.getMessage(e));
     }
   }
 
-  Future<ApiResponse> getMessageList(String type, int offset, int? id) async {
-    try {
-      final response = await dioClient!
-          .get('${AppConstants.messageUri}$type/$id?limit=30&offset=$offset');
-      return ApiResponse.withSuccess(response);
-    } catch (e) {
-      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
-    }
-  }
-
-  Future<ApiResponse> sendMessage(String type, MessageBody messageBody) async {
+  Future<ApiResponse> sendTextMessage(MessageBody messageBody) async {
     if (kDebugMode) {
-      print('==body===>${messageBody.toJson()}');
+      print('vendor-chat send text => ${messageBody.toJson()}');
     }
     try {
       final response = await dioClient!.post(
-          '${AppConstants.sendMessageUri}$type',
-          data: messageBody.toJson());
+        AppConstants.vendorChatSendUri,
+        data: messageBody.toJson(),
+      );
+      return ApiResponse.withSuccess(response);
+    } catch (e) {
+      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+    }
+  }
+
+  Future<ApiResponse> sendAttachment({
+    required int userId,
+    required String messageType,
+    required String filePath,
+  }) async {
+    try {
+      final fileName = filePath.split(RegExp(r'[\\/]')).last;
+      final formData = FormData.fromMap({
+        'user_id': userId,
+        'message_type': messageType,
+        'attachment': await MultipartFile.fromFile(
+          filePath,
+          filename: fileName,
+        ),
+      });
+
+      final response = await dioClient!.post(
+        AppConstants.vendorChatSendUri,
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
+      );
+      return ApiResponse.withSuccess(response);
+    } catch (e) {
+      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+    }
+  }
+
+  Future<ApiResponse> markAsRead(int userId) async {
+    try {
+      final response = await dioClient!.post(
+        AppConstants.vendorChatMarkReadUri,
+        data: {'user_id': userId},
+      );
+      return ApiResponse.withSuccess(response);
+    } catch (e) {
+      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+    }
+  }
+
+  Future<ApiResponse> getUnreadCount() async {
+    try {
+      final response = await dioClient!.get(
+        AppConstants.vendorChatUnreadCountUri,
+      );
+      return ApiResponse.withSuccess(response);
+    } catch (e) {
+      return ApiResponse.withError(ApiErrorHandler.getMessage(e));
+    }
+  }
+
+  Future<ApiResponse> deleteConversation(int userId) async {
+    try {
+      final response = await dioClient!.delete(
+        '${AppConstants.vendorChatDeleteUri}/$userId',
+      );
       return ApiResponse.withSuccess(response);
     } catch (e) {
       return ApiResponse.withError(ApiErrorHandler.getMessage(e));

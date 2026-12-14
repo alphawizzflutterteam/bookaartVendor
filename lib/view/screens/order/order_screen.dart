@@ -2,21 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:sixvalley_vendor_app/data/model/response/booking_model.dart';
-import 'package:sixvalley_vendor_app/data/model/response/order_model.dart';
 import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
 import 'package:sixvalley_vendor_app/provider/order_provider.dart';
 import 'package:sixvalley_vendor_app/utill/color_resources.dart';
 import 'package:sixvalley_vendor_app/utill/dimensions.dart';
 import 'package:sixvalley_vendor_app/utill/globles.dart';
-import 'package:sixvalley_vendor_app/utill/styles.dart';
 import 'package:sixvalley_vendor_app/view/base/custom_app_bar.dart';
 import 'package:sixvalley_vendor_app/view/base/no_data_screen.dart';
 import 'package:sixvalley_vendor_app/view/base/paginated_list_view.dart';
-import 'package:sixvalley_vendor_app/view/base/textfeild/custom_text_feild.dart';
-import 'package:sixvalley_vendor_app/view/screens/home/widget/order_widget.dart';
-
-import '../../../utill/images.dart';
-import '../../base/custom_search_field.dart';
+import 'package:sixvalley_vendor_app/view/screens/order/widget/booking_list_card_widget.dart';
 
 class OrderScreen extends StatefulWidget {
   final bool isBacButtonExist;
@@ -34,207 +28,217 @@ class _OrderScreenState extends State<OrderScreen> {
   final searchController = TextEditingController();
 
   @override
-  Widget build(BuildContext context) {
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final order = Provider.of<OrderProvider>(context, listen: false);
+      order.getBookingList(
+        context,
+        1,
+        order.orderType,
+        order.bookingStartDate != null
+            ? formatDate(order.bookingStartDate.toString())
+            : '',
+        order.endDate != null ? formatDate(order.endDate.toString()) : '',
+      );
+    });
+  }
 
+  Future<void> _refreshBookings(OrderProvider order) async {
+    await order.getBookingList(
+      context,
+      1,
+      order.orderType,
+      order.bookingStartDate != null
+          ? formatDate(order.bookingStartDate.toString())
+          : '',
+      order.endDate != null ? formatDate(order.endDate.toString()) : '',
+      reload: false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).canvasColor,
+      backgroundColor: const Color(0xFFF5F5F5),
       appBar: CustomAppBar(
-          title: /*getTranslated('my_order', context)*/'Bookings',
+          title: getTranslated('bookings', context) ?? 'Bookings',
           isBackButtonExist: widget.isBacButtonExist),
       body: Consumer<OrderProvider>(
         builder: (context, order, child) {
-          //List<Order>? orderList = [];
-          List<BookingData>? bookingList = [];
-          bookingList = order.bookingModel?.data;
-          //orderList = order.orderModel?.orders;
+          final List<BookingData>? bookingList = order.bookingModel?.data;
+
           return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: Dimensions.paddingSizeSmall,
-                    vertical: Dimensions.paddingSizeSmall),
-                child: SizedBox(
-                  height: 40,
-                  child: ListView(
-                    shrinkWrap: true,
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      OrderTypeButton(
-                        text: getTranslated('all', context),
-                        index: 0,
-                      ),
-                      const SizedBox(width: 5),
-                      OrderTypeButton(
-                          text: getTranslated('pending', context), index: 1),
-                      // const SizedBox(width: 5),
-                      // OrderTypeButton(text: getTranslated('processing', context), index: 2),
-                      const SizedBox(width: 5),
-                      OrderTypeButton(
-                          text: getTranslated('confirmed', context), index: 7),
-                      OrderTypeButton(
-                          text: getTranslated('completed', context), index: 3),
-                      // OrderTypeButton(
-                      //     text: getTranslated('delivered', context), index: 3),
-                      // const SizedBox(width: 5),
-                      // OrderTypeButton(text: getTranslated('return', context), index: 4),
-                      // const SizedBox(width: 5),
-                      // OrderTypeButton(text: getTranslated('failed', context), index: 5),
-                      const SizedBox(width: 5),
-                      OrderTypeButton(
-                          text: getTranslated('cancelled', context), index: 6),
-                      const SizedBox(width: 5),
-
-                      // const SizedBox(width: 5),
-                      // OrderTypeButton(text: getTranslated('out_for_delivery', context), index: 8),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Row(children: [
-              //   Expanded(
-              //     child: SizedBox(height: 80,
-              //         child: Container(
-              //           color: Theme.of(context).cardColor,
-              //           child: Padding(
-              //             padding: const EdgeInsets.fromLTRB(Dimensions.paddingSizeDefault, Dimensions.paddingSizeDefault, Dimensions.paddingSizeDefault, Dimensions.paddingSizeDefault),
-              //             child: CustomSearchField(
-              //               controller: searchController,
-              //               hint: 'Search by Booking id',
-              //               prefix: Images.iconsSearch,
-              //               iconPressed: () => (){},
-              //               onSubmit: (text) => (){},
-              //               onChanged: (value){
-              //                 if(value.toString().isNotEmpty){
-              //
-              //                   //searchProductController.initSellerProductList(userId.toString(), 1, context, 'en',value, reload: true);
-              //                 }
-              //
-              //               },
-              //             ),
-              //           ),
-              //         )),
-              //   ),
-              //   ElevatedButton(
-              //     onPressed: () {
-              //
-              //       if(searchController.text.trim().isNotEmpty){
-              //         Provider.of<OrderProvider>(context, listen: false).setIndex(context, 0,search: searchController.text);
-              //
-              //       }
-              //
-              //     },
-              //     child: const Text('search'),
-              //   ),
-              //   SizedBox(width: 10,)
-              //
-              // ],),
-          //     Padding(
-          // padding: const EdgeInsets.symmetric(
-          // horizontal: Dimensions.paddingSizeDefault,
-          // vertical: 0),
-          //       child: Row(
-          //         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          //         children: [
-          //         Row(children: [
-          //           Text('From'),
-          //           SizedBox(width: 20,),
-          //           InkWell(
-          //             onTap: () {
-          //               order.selectBookingDate('start', context);
-          //             },
-          //             child: Container(
-          //               padding: EdgeInsets.all(10),
-          //               decoration:
-          //               BoxDecoration(
-          //                 border:  Border.all(
-          //                     width: 1, color: Theme.of(context).hintColor.withOpacity(.35)),
-          //
-          //                 // color: Theme.of(context).highlightColor,
-          //                 borderRadius: BorderRadius.circular(Dimensions.paddingSizeExtraSmall),
-          //
-          //               ),child: Text( order.bookingStartDate== null ?'YYYY-MM-dd' : formatDate(order.bookingStartDate.toString())),),
-          //           ),
-          //         ],),
-          //         Row(children: [
-          //           Text('To'),
-          //           SizedBox(width: 20,),
-          //           InkWell(
-          //             onTap: (){
-          //               order.selectBookingDate('end', context);
-          //             },
-          //             child: Container(
-          //               padding: EdgeInsets.all(10),
-          //               decoration:
-          //               BoxDecoration(
-          //                 border:  Border.all(
-          //                     width: 1, color: Theme.of(context).hintColor.withOpacity(.35)),
-          //
-          //                 // color: Theme.of(context).highlightColor,
-          //                 borderRadius: BorderRadius.circular(Dimensions.paddingSizeExtraSmall),
-          //
-          //               ),child: Text(order.endDate== null ?'YYYY-MM-dd' : formatDate(order.endDate.toString())),),
-          //           ),
-          //         ],),
-          //       ],),
-          //     ),
-              order.bookingModel != null
-                  ? bookingList!.isNotEmpty
-                      ? Expanded(
-                        child: SingleChildScrollView(
-                          child: RefreshIndicator(
-                            onRefresh: () async {
-                              //await order.getOrderList(context, 1, order.orderType);
-                              await order.getBookingList(context, 1, order.orderType, order.startDate.toString(),order.endDate.toString());
-                            },
-                            child: PaginatedListView(
-                              reverse: false,
-                              scrollController: scrollController,
-                              enabledPagination: true,
-                              totalSize: order.bookingModel?.totalSize,
-                              offset: order.bookingModel != null
-                                  ? int.parse(
-                                      order.bookingModel!.offset.toString())
-                                  : null,
-                              onPaginate: (int? offset) async {
-                                await order.getBookingList(context, offset!, order.orderType, order.startDate.toString(),order.endDate.toString(),reload: false);
-                               /* await order.getOrderList(
-                                    context, offset!, order.orderType,
-                                    reload: false);*/
-                              },
-                              itemView: ListView.builder(
-                                itemCount: bookingList.length,
-                                padding: const EdgeInsets.all(0),
-                                physics: const NeverScrollableScrollPhysics(),
-                                shrinkWrap: true,
-                                itemBuilder:
-                                    (BuildContext context, int index) {
-                                  return BookingWidget(
-                                    bookingModel: bookingList![index],
-                                    index: index,
+              _buildBookingTabBar(),
+              Expanded(
+                child: RefreshIndicator(
+                  color: const Color(0xFF6236B8),
+                  onRefresh: () => _refreshBookings(order),
+                  child: order.bookingModel == null
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: const [
+                            SizedBox(height: 120),
+                            OrderShimmer(),
+                          ],
+                        )
+                      : (bookingList == null || bookingList.isEmpty)
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: const [
+                                SizedBox(height: 80),
+                                NoDataScreen(title: 'no_order_found'),
+                              ],
+                            )
+                          : SingleChildScrollView(
+                              controller: scrollController,
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              child: PaginatedListView(
+                                reverse: false,
+                                scrollController: scrollController,
+                                enabledPagination: true,
+                                totalSize: order.bookingModel?.totalSize,
+                                offset: order.bookingModel != null
+                                    ? int.parse(
+                                        order.bookingModel!.offset.toString())
+                                    : null,
+                                onPaginate: (int? offset) async {
+                                  await order.getBookingList(
+                                    context,
+                                    offset!,
+                                    order.orderType,
+                                    order.bookingStartDate != null
+                                        ? formatDate(
+                                            order.bookingStartDate.toString())
+                                        : '',
+                                    order.endDate != null
+                                        ? formatDate(order.endDate.toString())
+                                        : '',
+                                    reload: false,
                                   );
-
-                                      /*OrderWidget(
-                                    orderModel: bookingList![index],
-                                    index: index,
-                                  );*/
                                 },
+                                itemView: ListView.builder(
+                                  itemCount: bookingList.length,
+                                  padding: const EdgeInsets.fromLTRB(
+                                      20, 4, 20, 16),
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  shrinkWrap: true,
+                                  itemBuilder:
+                                      (BuildContext context, int index) {
+                                    return BookingListCardWidget(
+                                      bookingModel: bookingList[index],
+                                    );
+                                  },
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      )
-                      : const Expanded(
-                          child: NoDataScreen(
-                          title: 'no_order_found',
-                        ))
-                  : const Expanded(child: OrderShimmer()),
+                ),
+              ),
             ],
           );
         },
       ),
     );
   }
+
+  static const Color _tabPurple = Color(0xFF6236B8);
+
+  static const List<_BookingTabConfig> _bookingTabs = [
+    _BookingTabConfig(labelKey: 'all', fallback: 'All', index: 0),
+    _BookingTabConfig(labelKey: 'pending', fallback: 'Pending', index: 1),
+    _BookingTabConfig(labelKey: 'confirmed', fallback: 'Confirmed', index: 7),
+    _BookingTabConfig(labelKey: 'completed', fallback: 'Completed', index: 3),
+    _BookingTabConfig(labelKey: 'cancelled', fallback: 'Cancelled', index: 6),
+  ];
+
+  Widget _buildBookingTabBar() {
+    return Consumer<OrderProvider>(
+      builder: (context, order, _) {
+        return Container(
+          color: const Color(0xFFF5F5F5),
+          child: Column(
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  children: _bookingTabs.map((tab) {
+                    final label =
+                        getTranslated(tab.labelKey, context) ?? tab.fallback;
+                    return _bookingTabItem(
+                      label: label,
+                      index: tab.index,
+                      selectedIndex: order.orderTypeIndex,
+                    );
+                  }).toList(),
+                ),
+              ),
+              const Divider(height: 1, thickness: 1, color: Color(0xFFEEEEEE)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _bookingTabItem({
+    required String label,
+    required int index,
+    required int selectedIndex,
+  }) {
+    final isSelected = selectedIndex == index;
+
+    return InkWell(
+      onTap: () {
+        Provider.of<OrderProvider>(context, listen: false)
+            .setIndex(context, index);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected ? _tabPurple : const Color(0xFF9E9E9E),
+                ),
+              ),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeInOut,
+              height: 3,
+              width: isSelected ? 42 : 0,
+              margin: const EdgeInsets.only(bottom: 2),
+              decoration: BoxDecoration(
+                color: _tabPurple,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BookingTabConfig {
+  final String labelKey;
+  final String fallback;
+  final int index;
+
+  const _BookingTabConfig({
+    required this.labelKey,
+    required this.fallback,
+    required this.index,
+  });
 }
 
 class OrderShimmer extends StatelessWidget {
@@ -243,101 +247,34 @@ class OrderShimmer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
-      itemCount: 10,
-      padding: const EdgeInsets.all(0),
+      itemCount: 6,
+      padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
+      physics: const NeverScrollableScrollPhysics(),
+      shrinkWrap: true,
       itemBuilder: (context, index) {
         return Container(
-          margin: const EdgeInsets.only(bottom: Dimensions.paddingSizeDefault),
+          margin: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
           padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-          color: Theme.of(context).highlightColor,
+          decoration: BoxDecoration(
+            color: ColorResources.getIconBg(context),
+            borderRadius: BorderRadius.circular(10),
+          ),
           child: Shimmer.fromColors(
             baseColor: Colors.grey[300]!,
             highlightColor: Colors.grey[100]!,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(height: 10, width: 150, color: ColorResources.white),
+                Container(height: 12, width: 120, color: Colors.white),
                 const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Expanded(child: Container(height: 45, color: Colors.white)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        children: [
-                          Container(height: 20, color: ColorResources.white),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Container(
-                                  height: 10, width: 70, color: Colors.white),
-                              const SizedBox(width: 10),
-                              Container(
-                                  height: 10, width: 20, color: Colors.white),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                Container(height: 10, width: double.infinity, color: Colors.white),
+                const SizedBox(height: 8),
+                Container(height: 10, width: 180, color: Colors.white),
               ],
             ),
           ),
         );
       },
-    );
-  }
-}
-
-class OrderTypeButton extends StatelessWidget {
-  final String? text;
-  final int index;
-
-  const OrderTypeButton({Key? key, required this.text, required this.index})
-      : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          Provider.of<OrderProvider>(context, listen: false)
-              .setIndex(context, index);
-        },
-        child: Consumer<OrderProvider>(
-          builder: (context, order, child) {
-            return Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(
-                horizontal: Dimensions.paddingSizeLarge,
-              ),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: order.orderTypeIndex == index
-                    ? Theme.of(context).primaryColor
-                    : ColorResources.getButtonHintColor(context),
-                borderRadius:
-                    BorderRadius.circular(Dimensions.paddingSizeLarge),
-              ),
-              child: Text(text!,
-                  style: order.orderTypeIndex == index
-                      ? titilliumBold.copyWith(
-                          color: order.orderTypeIndex == index
-                              ? ColorResources.getWhite(context)
-                              : ColorResources.getTextColor(context))
-                      : robotoRegular.copyWith(
-                          color: order.orderTypeIndex == index
-                              ? ColorResources.getWhite(context)
-                              : ColorResources.getTextColor(context))),
-            );
-          },
-        ),
-      ),
     );
   }
 }

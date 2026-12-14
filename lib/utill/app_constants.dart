@@ -2,15 +2,32 @@ import 'package:sixvalley_vendor_app/data/model/response/language_model.dart';
 import 'package:sixvalley_vendor_app/utill/images.dart';
 
 class AppConstants {
-  static const String appName = 'BookAart Vendor';
+  static const String appName = 'BOOKAART ARTIST';
   static const String mapKey = 'AIzaSyAmJixElxZzVtD26BWhCaGC1S3HMHsGDLc';
   static const String appVersion = '1.0';
-  static const String companyName = 'BookAart Vendor';
+  static const String companyName = 'BOOKAART ARTIST';
+  static const String playStoreUrl =
+      'https://play.google.com/store/apps/details?id=com.bookartvendor.app&hl=en_IN';
+  static const int nameMaxLength = 25;
+  static final RegExp nameInputPattern = RegExp(r'[a-zA-Z\s]');
+  static const int aboutMinLength = 10;
+  static const int aboutMaxLength = 500;
+  static final RegExp aboutInputPattern = RegExp(
+    r"[\p{L}\p{N}\s.,!?'\-&()\n]",
+    unicode: true,
+  );
+  static const int gstMaxLength = 15;
+  static final RegExp gstInputPattern = RegExp(r'[A-Za-z0-9]');
+  static final RegExp gstPattern = RegExp(
+    r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$',
+  );
   //static const String baseUrl = 'https://townway.alphawizzserver.com';
-  static const String baseUrl = 'https://bookaart.developmentalphawizz.com';
+  // static const String baseUrl = 'https://bookaart.developmentalphawizz.com';
+  static const String baseUrl = 'https://bookaart.com';
   static const String loginUri = '/api/v3/seller/auth/login';
   static const String configUri = '/api/v1/config';
   static const String sellerUri = '/api/v3/seller/seller-info';
+  static const String referralHistoryUri = '/api/v3/seller/referral/history';
   static const String sellerAndBankUpdate = '/api/v3/seller/seller-update';
   static const String shopUri = '/api/v3/seller/shop-info';
   static const String shopUpdate = '/api/v3/seller/shop-update';
@@ -18,6 +35,25 @@ class AppConstants {
   static const String chatSearchUri = '/api/v3/seller/messages/search/';
   static const String messageUri = '/api/v3/seller/messages/get-message/';
   static const String sendMessageUri = '/api/v3/seller/messages/send/';
+
+  /// Vendor ↔ User chat
+  static const String vendorChatBaseUri = '/api/v3/seller/vendor-chat';
+  static const String vendorChatConversationsUri =
+      '/api/v3/seller/vendor-chat/conversations';
+  static const String vendorChatConversationUri =
+      '/api/v3/seller/vendor-chat/conversation';
+  static const String vendorChatSendUri = '/api/v3/seller/vendor-chat/send';
+  static const String vendorChatMarkReadUri =
+      '/api/v3/seller/vendor-chat/mark-read';
+  static const String vendorChatUnreadCountUri =
+      '/api/v3/seller/vendor-chat/unread-count';
+  static const String vendorChatDeleteUri = '/api/v3/seller/vendor-chat/delete';
+
+  /// Seller notifications
+  static const String notificationsUri = '/api/v3/seller/notifications';
+  static const String notificationsMarkReadUri =
+      '/api/v3/seller/notifications/mark-as-read';
+
   static const String orderListUri = '/api/v3/seller/orders/list';
 
   ///Booking Module
@@ -30,6 +66,13 @@ class AppConstants {
       '/api/v3/seller/services/update-payment-status';
   static const String deleteServiceUri = '/api/v3/seller/services/delete';
   static const String getServiceUri = '/api/v3/seller/services/list';
+  static const String serviceStatisticsUri =
+      '/api/v3/seller/service-statistics';
+
+  /// Subscription Plans
+  static const String planListUri = '/api/v3/seller/plan/list';
+  static const String planSubscribeUri = '/api/v3/seller/plan/subscribe';
+  static const String razorpayKey = 'rzp_live_TnK9B6lAD0bnjQ';
 
   ///Service
 
@@ -115,10 +158,15 @@ class AppConstants {
   static const String digitalProductUploadAfterSell =
       '/api/v3/seller/orders/order-wise-product-upload';
   static const String registration = '/api/v3/seller/registration';
+  static const String checkRegisterUri =
+      '/api/v3/seller/registration/check-register';
+  static const String resendRegisterOtpUri =
+      '/api/v3/seller/registration/resend-otp-check-phone';
+  static const String verifyRegisterPhoneUri =
+      '/api/v3/seller/registration/verify-phone';
   static const String deleteAccount = '/api/v3/seller/account-delete';
   static const String deliveryChargeForDelivery =
       '/api/v3/seller/orders/delivery-charge-date-update';
-
   static const String getCouponDiscount = '/api/v3/seller/coupon/check-coupon';
   static const String placeOrderUri = '/api/v3/seller/pos/place-order';
   static const String getProductFromProductCode = '/api/v3/seller/pos/products';
@@ -236,6 +284,8 @@ class AppConstants {
   static const String langKey = 'lang';
   static const String addMoney = "/api/v3/seller/add_money";
   static const String addFundMoney = "/api/v3/seller/request_money";
+  static const String languageChosen = 'language_chosen';
+
   static List<LanguageModel> languages = [
     LanguageModel(
         imageUrl: Images.unitedKingdom,
@@ -243,9 +293,9 @@ class AppConstants {
         countryCode: 'US',
         languageCode: 'en'),
     LanguageModel(
-        imageUrl: Images.arabic,
-        languageName: 'Arabic',
-        countryCode: 'SA',
-        languageCode: 'ar'),
+        imageUrl: Images.unitedKingdom,
+        languageName: 'हिंदी',
+        countryCode: 'IN',
+        languageCode: 'hi'),
   ];
 }

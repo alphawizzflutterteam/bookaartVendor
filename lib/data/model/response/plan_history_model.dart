@@ -121,22 +121,22 @@ class Plan {
   String toRawJson() => json.encode(toJson());
 
   factory Plan.fromJson(Map<String, dynamic> json) => Plan(
-        id: json["id"],
-        title: json["title"]!,
-        description: json["description"]!,
-        amount: json["amount"],
-        discountAmount: json["discount_amount"],
-        days: json["days"],
+        id: _toInt(json["id"]),
+        title: json["title"]?.toString(),
+        description: json["description"]?.toString(),
+        amount: _toInt(json["amount"]),
+        discountAmount: _toInt(json["discount_amount"] ?? json["discount"]),
+        days: _toInt(json["days"]),
         level: json["level"],
-        status: json["status"],
-        frenchiseBonus: json["frenchise_bonus"],
-        districtBonus: json["district_bonus"],
-        stateBonus: json["state_bonus"],
-        shopBonus: json["shop_bonus"],
-        repurchaseFrenchiseBonus: json["repurchase_frenchise_bonus"],
-        repurchaseDistrictBonus: json["repurchase_district_bonus"],
-        repurchaseStateBonus: json["repurchase_state_bonus"],
-        selfPurchaseBonus: json["self_purchase_bonus"],
+        status: _toInt(json["status"]),
+        frenchiseBonus: _toInt(json["frenchise_bonus"]),
+        districtBonus: _toInt(json["district_bonus"]),
+        stateBonus: _toInt(json["state_bonus"]),
+        shopBonus: _toInt(json["shop_bonus"]),
+        repurchaseFrenchiseBonus: _toInt(json["repurchase_frenchise_bonus"]),
+        repurchaseDistrictBonus: _toInt(json["repurchase_district_bonus"]),
+        repurchaseStateBonus: _toInt(json["repurchase_state_bonus"]),
+        selfPurchaseBonus: _toInt(json["self_purchase_bonus"]),
         dailyBonusTillDays: json["daily_bonus_till_days"],
         dailyBonusLimit: json["daily_bonus_limit"],
         createdAt: json["created_at"] == null
@@ -213,14 +213,14 @@ class PlanHistory {
   String toRawJson() => json.encode(toJson());
 
   factory PlanHistory.fromJson(Map<String, dynamic> json) => PlanHistory(
-        id: json["id"],
+        id: _toInt(json["id"]),
         userId: json["user_id"],
-        sellerId: json["seller_id"],
-        planId: json["plan_id"],
-        transactionId: json["transaction_id"],
-        amount: json["amount"],
-        remark: json["remark"],
-        status: json["status"],
+        sellerId: _toInt(json["seller_id"]),
+        planId: _toInt(json["plan_id"]),
+        transactionId: json["transaction_id"]?.toString(),
+        amount: json["amount"]?.toString(),
+        remark: json["remark"]?.toString(),
+        status: json["status"]?.toString(),
         expireDate: json["expire_date"] == null
             ? null
             : DateTime.parse(json["expire_date"]),
@@ -258,4 +258,11 @@ class EnumValues<T> {
     reverseMap = map.map((k, v) => MapEntry(v, k));
     return reverseMap;
   }
+}
+
+int? _toInt(dynamic value) {
+  if (value == null) return null;
+  if (value is int) return value;
+  if (value is double) return value.round();
+  return double.tryParse(value.toString())?.round();
 }

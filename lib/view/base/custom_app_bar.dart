@@ -72,22 +72,16 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
               style: titilliumSemiBold.copyWith(
                   fontSize: Dimensions.fontSizeLarge, color: Colors.white)),
           centerTitle: true,
+          automaticallyImplyLeading: isBackButtonExist,
           leading: isBackButtonExist
               ? IconButton(
                   icon: const Icon(Icons.arrow_back_ios,
                       size: Dimensions.iconSizeDefault),
                   color: Colors.white,
-                  // color: Theme.of(context).textTheme.bodyLarge!.color,
                   onPressed: () => onBackPressed != null
                       ? onBackPressed!()
                       : Navigator.pop(context))
-              : IconButton(
-                  icon: Image.asset(
-                    Images.logo,
-                    scale: 5,
-                  ),
-                  onPressed: () {},
-                ),
+              : null,
           backgroundColor: Theme.of(context).primaryColor,
           elevation: 0,
           actions: isAction

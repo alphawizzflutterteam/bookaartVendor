@@ -35,6 +35,7 @@ class Images {
   static const String noData = 'assets/image/no_data.png';
   static const String arabic = 'assets/image/arabic.png';
   static const String unitedKingdom = 'assets/image/united_kindom.png';
+  static const String bookaartIconOrange = 'assets/image/bookaart_icon.png';
   static const String product_1 = 'assets/image/product_12.jpg';
   static const String product_2 = 'assets/image/product_2.png';
   static const String restaurantImage = 'assets/image/resturant.jpg';
@@ -161,4 +162,13 @@ class Images {
   static const String refundPolicy = 'assets/image/refund_policy.png';
   static const String ratting = 'assets/image/ratting.png';
   static const String freeDelivery = 'assets/image/free_delivery.png';
+  static const String splashBackground = 'assets/image/splash_background.png';
+  static const String bookaartLogo = 'assets/image/bookaart_logo.png';
+  static const String bookaartIcon = 'assets/image/bookaart_icon_transparent.png';
+  static const String loginBackground = 'assets/image/login_background.png';
+  static const String signupBackground = 'assets/image/signup_background.png';
+  static const String basicDetailsBackground =
+      'assets/image/basic_details_background.png';
+  static const String artistDetailsBackground =
+      'assets/image/artist_details_background.png';
 }

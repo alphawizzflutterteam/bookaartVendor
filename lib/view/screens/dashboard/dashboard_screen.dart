@@ -1,22 +1,18 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:provider/provider.dart';
 import 'package:sixvalley_vendor_app/helper/network_info.dart';
-import 'package:sixvalley_vendor_app/helper/notification_helper.dart';
 import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
+import 'package:sixvalley_vendor_app/notification/my_notification.dart';
 import 'package:sixvalley_vendor_app/provider/order_provider.dart';
 import 'package:sixvalley_vendor_app/provider/profile_provider.dart';
 import 'package:sixvalley_vendor_app/utill/color_resources.dart';
 import 'package:sixvalley_vendor_app/utill/dimensions.dart';
-import 'package:sixvalley_vendor_app/utill/images.dart';
 import 'package:sixvalley_vendor_app/utill/styles.dart';
 import 'package:sixvalley_vendor_app/view/screens/Service/manage_Service.dart';
 import 'package:sixvalley_vendor_app/view/screens/home/home_page_screen.dart';
 import 'package:sixvalley_vendor_app/view/screens/menu/menu_screen.dart';
 import 'package:sixvalley_vendor_app/view/screens/order/order_screen.dart';
-import 'package:sixvalley_vendor_app/view/screens/refund/refund_screen.dart';
 
 import '../../base/custom_button.dart';
 import '../Subcriptionplans/subscription_screen.dart';
@@ -33,7 +29,6 @@ class DashboardScreenState extends State<DashboardScreen> {
   int _pageIndex = 0;
   late List<Widget> _screens;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey();
-  FlutterLocalNotificationsPlugin? flutterLocalNotificationsPlugin;
 
   @override
   void initState() {
@@ -49,32 +44,26 @@ class DashboardScreenState extends State<DashboardScreen> {
         });
       }),
       const OrderScreen(),
-      const ManageServicesScreen()
-     //const RefundScreen(),
+      const ManageServicesScreen(),
+      const ProfileMenuScreen(showBackButton: false),
     ];
 
     NetworkInfo.checkConnectivity(context);
 
-    var androidInitialize =
-        const AndroidInitializationSettings('notification_icon');
-    var iOSInitialize = const DarwinInitializationSettings();
-    var initializationsSettings =
-        InitializationSettings(android: androidInitialize, iOS: iOSInitialize);
-    flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
-    flutterLocalNotificationsPlugin!.initialize(initializationsSettings);
-
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       debugPrint("onMessage: ${message.data}");
-      NotificationHelper.showNotification(
-          message, flutterLocalNotificationsPlugin, false);
-      /*Provider.of<OrderProvider>(context, listen: false)
-          .getOrderList(context, 1, 'all');*/
+      // Local notification is shown by LocalNotificationService.
       Provider.of<OrderProvider>(context, listen: false)
-          .getBookingList(context, 1, 'all','','');
+          .getBookingList(context, 1, 'all', '', '');
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       debugPrint("onMessageOpenedApp: ${message.data}");
+      LocalNotificationService.openFromRemoteMessage(message);
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      LocalNotificationService.consumePendingPayload();
     });
   }
 
@@ -213,6 +202,9 @@ class DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const activeColor = Color(0xFF6236B8);
+    const inactiveColor = Color(0xFF9E9E9E);
+
     return WillPopScope(
       onWillPop: () async {
         if (_pageIndex != 0) {
@@ -224,36 +216,59 @@ class DashboardScreenState extends State<DashboardScreen> {
       },
       child: Scaffold(
         key: _scaffoldKey,
-        bottomNavigationBar: BottomNavigationBar(
-          backgroundColor: Theme.of(context).highlightColor,
-          selectedItemColor: Theme.of(context).primaryColor,
-          unselectedItemColor: ColorResources.colorLightBlack,
-          selectedFontSize: Dimensions.fontSizeSmall,
-          unselectedFontSize: Dimensions.fontSizeSmall,
-          selectedLabelStyle: robotoBold,
-          showUnselectedLabels: true,
-          currentIndex: _pageIndex,
-          type: BottomNavigationBarType.fixed,
-          items: [
-            _barItem(Images.home, getTranslated('home', context), 0),
-            _barItem(Images.order, getTranslated('my_order', context), 1),
-            _barItem(Images.settings, /*getTranslated('refund', context)*/'Service', 2),
-            _barItem(Images.menu, getTranslated('menu', context), 3)
-          ],
-          onTap: (int index) {
-            if (index != 3) {
-              setState(() {
-                _setPage(index);
-              });
-            } else {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (con) => const MenuBottomSheet(),
-              );
-            }
-          },
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.08),
+                blurRadius: 12,
+                offset: const Offset(0, -2),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildNavItem(
+                    icon: Icons.home_outlined,
+                    activeIcon: Icons.home_outlined,
+                    label: getTranslated('home', context) ?? 'Home',
+                    index: 0,
+                    activeColor: activeColor,
+                    inactiveColor: inactiveColor,
+                  ),
+                  _buildNavItem(
+                    icon: Icons.calendar_today_outlined,
+                    activeIcon: Icons.calendar_today,
+                    label: getTranslated('bookings', context) ?? 'Bookings',
+                    index: 1,
+                    activeColor: activeColor,
+                    inactiveColor: inactiveColor,
+                  ),
+                  _buildNavItem(
+                    icon: Icons.diamond_outlined,
+                    activeIcon: Icons.diamond,
+                    label: getTranslated('services', context) ?? 'Services',
+                    index: 2,
+                    activeColor: activeColor,
+                    inactiveColor: inactiveColor,
+                  ),
+                  _buildNavItem(
+                    icon: Icons.person_outline,
+                    activeIcon: Icons.person,
+                    label: getTranslated('profile', context) ?? 'Profile',
+                    index: 3,
+                    activeColor: activeColor,
+                    inactiveColor: inactiveColor,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
         body: PageView.builder(
           controller: _pageController,
@@ -267,28 +282,52 @@ class DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  BottomNavigationBarItem _barItem(String icon, String? label, int index) {
-    return BottomNavigationBarItem(
-      icon: Padding(
-        padding:
-            const EdgeInsets.only(bottom: Dimensions.paddingSizeExtraSmall),
-        child: Stack(
-          clipBehavior: Clip.none,
+  Widget _buildNavItem({
+    required IconData icon,
+    required IconData activeIcon,
+    required String label,
+    required int index,
+    required Color activeColor,
+    required Color inactiveColor,
+  }) {
+    final isActive = _pageIndex == index;
+    final color = isActive ? activeColor : inactiveColor;
+
+    return InkWell(
+      onTap: () => _setPage(index),
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: 72,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-                width: index == _pageIndex
-                    ? Dimensions.iconSizeLarge
-                    : Dimensions.iconSizeMedium,
-                child: Image.asset(
-                  icon,
-                  color: index == _pageIndex
-                      ? Theme.of(context).primaryColor
-                      : ColorResources.colorLightBlack,
-                )),
+            Container(
+              width: 32,
+              height: 3,
+              decoration: BoxDecoration(
+                color: isActive ? activeColor : Colors.transparent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Icon(isActive ? activeIcon : icon, color: color, size: 24),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ),
           ],
         ),
       ),
-      label: label,
     );
   }
 
