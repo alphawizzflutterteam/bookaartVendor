@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sixvalley_vendor_app/data/datasource/remote/dio/dio_client.dart';
 import 'package:sixvalley_vendor_app/data/model/response/language_model.dart';
+import 'package:sixvalley_vendor_app/di_container.dart' as di;
 import 'package:sixvalley_vendor_app/utill/app_constants.dart';
 
 class LocalizationProvider extends ChangeNotifier {
@@ -28,6 +30,9 @@ class LocalizationProvider extends ChangeNotifier {
     _languageIndex = index;
     _isLtr = true;
     _saveLanguage(_locale);
+    try {
+      di.sl<DioClient>().updateHeader(lang: locale.languageCode);
+    } catch (_) {}
     notifyListeners();
   }
 

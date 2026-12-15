@@ -32,9 +32,25 @@ class DioClient {
       ..httpClientAdapter
       ..options.headers = {
         'Content-Type': 'application/json; charset=UTF-8',
-        'Authorization': 'Bearer $token'
+        'Authorization': 'Bearer $token',
+        'lang': sharedPreferences.getString(AppConstants.languageCode) ??
+            AppConstants.languages.first.languageCode ??
+            'en',
       };
     dio!.interceptors.add(loggingInterceptor);
+  }
+
+  void updateHeader({String? token, String? lang}) {
+    token = token ?? this.token;
+    this.token = token;
+    dio?.options.headers = {
+      'Content-Type': 'application/json; charset=UTF-8',
+      'Authorization': 'Bearer $token',
+      'lang': lang ??
+          sharedPreferences.getString(AppConstants.languageCode) ??
+          AppConstants.languages.first.languageCode ??
+          'en',
+    };
   }
 
   Future<Response> get(

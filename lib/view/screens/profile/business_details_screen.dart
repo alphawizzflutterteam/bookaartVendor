@@ -225,17 +225,30 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
                   subcategory: subcategory,
                   logoUrl: logoUrl,
                 ),
-                if (_has(user.gst) || _has(user.aadharNumber)) ...[
+                if (_has(user.panCard) ||
+                    _has(user.gst) ||
+                    _has(user.aadharNumber)) ...[
                   const SizedBox(height: 16),
                   _sectionCard(
                     title: getTranslated('identity_documents', context) ??
                         'Identity & Documents',
                     icon: Icons.badge_outlined,
                     children: [
+                      if (_has(user.panCard))
+                        _fieldTile(
+                          icon: Icons.badge_outlined,
+                          label: getTranslated('pan_card_no', context) ??
+                              'Pan Card No',
+                          value: _text(user.panCard),
+                          isEmpty: false,
+                        ),
+                      if (_has(user.panCard) &&
+                          (_has(user.gst) || _has(user.aadharNumber)))
+                        _divider(),
                       if (_has(user.gst))
                         _fieldTile(
                           icon: Icons.receipt_long_outlined,
-                          label: _cleanLabel('gst_number', 'GST Number'),
+                          label: getTranslated('gst_no', context) ?? 'GST No',
                           value: _text(user.gst),
                           isEmpty: false,
                         ),
@@ -244,8 +257,8 @@ class _BusinessDetailsScreenState extends State<BusinessDetailsScreen> {
                       if (_has(user.aadharNumber))
                         _fieldTile(
                           icon: Icons.credit_card_outlined,
-                          label:
-                              _cleanLabel('aadhaar_number', 'Aadhaar Number'),
+                          label: getTranslated('aadhaar_no', context) ??
+                              'Aadhaar No',
                           value: _text(user.aadharNumber),
                           isEmpty: false,
                         ),

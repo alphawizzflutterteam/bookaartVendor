@@ -22,6 +22,7 @@ class SellerModel {
   String? authToken;
   double? salesCommissionPercentage;
   String? gst;
+  String? panCard;
   String? aadharNumber;
   String? aadharFrontImage;
   String? aadharBackImage;
@@ -83,6 +84,7 @@ class SellerModel {
       this.authToken,
       this.salesCommissionPercentage,
       this.gst,
+      this.panCard,
       this.aadharNumber,
       this.aadharFrontImage,
       this.aadharBackImage,
@@ -170,6 +172,8 @@ class SellerModel {
     if (json['gst'] != null) {
       gst = json['gst']?.toString();
     }
+    panCard = (json['pan_card'] ?? json['pan'] ?? json['pan_number'])
+        ?.toString();
     aadharNumber = (json['aadhar_num'] ??
             json['aadhar_number'] ??
             json['aadhaar_number'] ??
@@ -349,6 +353,8 @@ class SellerModel {
     data['auth_token'] = authToken;
     data['sales_commission_percentage'] = salesCommissionPercentage;
     data['gst'] = gst;
+    data['pan_card'] = panCard;
+    data['aadhar'] = aadharNumber;
     data['product_count'] = productCount;
     data['orders_count'] = ordersCount;
     data['address'] = address;
