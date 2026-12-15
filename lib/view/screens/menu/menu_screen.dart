@@ -281,6 +281,7 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen> {
                         ),
                       ),
                     ),
+                    _buildDeleteAccountItem(),
                     _buildLogoutItem(),
                     SizedBox(
                       height: 30,
@@ -320,6 +321,33 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen> {
             Icons.chevron_right,
             color: Color(0xFFBDBDBD),
             size: 22,
+          ),
+        ),
+        const Divider(
+            height: 1, indent: 20, endIndent: 20, color: Color(0xFFEEEEEE)),
+      ],
+    );
+  }
+
+  Widget _buildDeleteAccountItem() {
+    return Column(
+      children: [
+        ListTile(
+          onTap: () => showCupertinoModalPopup(
+            context: context,
+            builder: (_) =>
+                const SignOutConfirmationDialog(isDelete: true),
+          ),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+          leading: const Icon(Icons.delete_outline, color: _logoutRed, size: 22),
+          title: Text(
+            getTranslated('delete_account', context) ?? 'Delete Account',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: _logoutRed,
+            ),
           ),
         ),
         const Divider(

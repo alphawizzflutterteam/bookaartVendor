@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sixvalley_vendor_app/localization/language_constrants.dart';
 
 import 'auth_screen.dart';
 
@@ -13,14 +14,14 @@ class WaitingScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Image.asset("assets/image/waiting.png"),
-              // CircularProgressIndicator(),
-              SizedBox(height: 20),
+              const SizedBox(height: 20),
               Text(
-                "Your account is not verified yet.\nPlease try again later.",
+                getTranslated('account_not_verified_yet', context) ??
+                    'Your account is not verified yet.\nPlease try again later.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16),
+                style: const TextStyle(fontSize: 16),
               ),
-              SizedBox(height: 30),
+              const SizedBox(height: 30),
               ElevatedButton(
                 onPressed: () {
                   Navigator.of(context).pushAndRemoveUntil(
@@ -28,7 +29,9 @@ class WaitingScreen extends StatelessWidget {
                           builder: (context) => const AuthScreen()),
                       (route) => false);
                 },
-                child: Text("Login Again"),
+                child: Text(
+                  getTranslated('login_again', context) ?? 'Login Again',
+                ),
               ),
             ],
           ),

@@ -354,14 +354,17 @@ class ProfileProvider with ChangeNotifier {
     _isDeleting = true;
     notifyListeners();
     ApiResponse apiResponse = await profileRepo!.deleteUserAccount();
-    if (apiResponse.response!.statusCode == 200) {
+    if (apiResponse.response != null &&
+        apiResponse.response!.statusCode == 200) {
       _isLoading = false;
+      _isDeleting = false;
       Map map = apiResponse.response!.data;
       String? message = map['message'];
       showCustomSnackBar(message, Get.context!,
           isToaster: true, isError: false);
     } else {
       _isLoading = false;
+      _isDeleting = false;
       ApiChecker.checkApi(apiResponse);
     }
     notifyListeners();

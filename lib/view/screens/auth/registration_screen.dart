@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixvalley_vendor_app/data/model/body/register_model.dart';
 import 'package:sixvalley_vendor_app/helper/email_checker.dart';
@@ -245,13 +245,25 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     } else if (Provider.of<SellerProvider>(context, listen: false)
             .selectedSellerCate ==
         null) {
-      showCustomSnackBar('please select category', context);
+      showCustomSnackBar(
+        getTranslated('please_select_category', context) ??
+            'Please select category',
+        context,
+      );
     } else if (Provider.of<SellerProvider>(context, listen: false)
             .selectedSellerSubCateId ==
         null) {
-      showCustomSnackBar('please select sub category', context);
+      showCustomSnackBar(
+        getTranslated('please_select_sub_category', context) ??
+            'Please select sub category',
+        context,
+      );
     } else if (authProvider.shopLogo == null) {
-      showCustomSnackBar('Business Logo is Required', context);
+      showCustomSnackBar(
+        getTranslated('shop_logo_is_required', context) ??
+            'Business Logo is Required',
+        context,
+      );
     } else {
       final registerModel = RegisterModel(
         fName: nameParts[0],

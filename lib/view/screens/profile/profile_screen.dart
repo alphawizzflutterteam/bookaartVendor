@@ -189,20 +189,6 @@ class ProfileScreenState extends State<ProfileScreen> {
   }
 
   _updateUserAccount() async {
-    // Split edited full name into first/last name.
-    final fullName =
-        _fullNameController.text.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (fullName.isEmpty) {
-      showCustomSnackBar(
-          getTranslated('enter_full_name', context) ?? 'Enter Full Name',
-          context);
-      return;
-    }
-    final parts = fullName.split(' ');
-    _firstNameController.text = parts.first;
-    _lastNameController.text =
-        parts.length > 1 ? parts.sublist(1).join(' ') : '.';
-
     String firstName = _firstNameController.text.trim();
     String lastName = _lastNameController.text.trim();
     String phoneNumber = _phoneController.text.trim();
@@ -213,10 +199,14 @@ class ProfileScreenState extends State<ProfileScreen> {
 
     // Basic validations
     if (firstName.isEmpty) {
-      showCustomSnackBar(getTranslated('enter_first_name', context), context);
+      showCustomSnackBar(
+          getTranslated('enter_first_name', context) ?? 'Enter first name',
+          context);
       return;
     } else if (lastName.isEmpty) {
-      showCustomSnackBar(getTranslated('enter_last_name', context), context);
+      showCustomSnackBar(
+          getTranslated('enter_last_name', context) ?? 'Enter last name',
+          context);
       return;
     } else if (_selectedGender == null || _selectedGender!.trim().isEmpty) {
       showCustomSnackBar(
@@ -253,7 +243,10 @@ class ProfileScreenState extends State<ProfileScreen> {
 
     // Upload Work validation
     if (imageFiles.isEmpty && existingWorkImages.isEmpty) {
-      showCustomSnackBar("Please upload at least one work image.", context);
+      showCustomSnackBar(
+          getTranslated('upload_at_least_one_work_image', context) ??
+              'Please upload at least one work image.',
+          context);
       return;
     }
 
@@ -630,14 +623,20 @@ class ProfileScreenState extends State<ProfileScreen> {
     if (picked == null) return;
 
     if (_slotFrom == null) {
-      showCustomSnackBar('Please select From time first', context);
+      showCustomSnackBar(
+          getTranslated('select_from_time_first', context) ??
+              'Please select From time first',
+          context);
       return;
     }
 
     final fromMin = _slotFrom!.hour * 60 + _slotFrom!.minute;
     final toMin = picked.hour * 60 + picked.minute;
     if (toMin <= fromMin) {
-      showCustomSnackBar('To time must be after From time', context);
+      showCustomSnackBar(
+          getTranslated('to_time_must_be_after_from', context) ??
+              'To time must be after From time',
+          context);
       return;
     }
 
@@ -712,7 +711,11 @@ class ProfileScreenState extends State<ProfileScreen> {
     final toMin = to.hour * 60 + to.minute;
 
     if (toMin <= fromMin) {
-      showCustomSnackBar("To time must be after From time", context, isError: true);
+      showCustomSnackBar(
+          getTranslated('to_time_must_be_after_from', context) ??
+              'To time must be after From time',
+          context,
+          isError: true);
       return;
     }
 
@@ -803,11 +806,9 @@ class ProfileScreenState extends State<ProfileScreen> {
           if (!_basicFieldsLoaded) {
             _basicFieldsLoaded = true;
             _firstNameController.text = userInfo.fName ?? '';
-            _lastNameController.text = userInfo.lName ?? '';
-            _fullNameController.text =
-                '${userInfo.fName ?? ''} ${userInfo.lName ?? ''}'
-                    .replaceAll(RegExp(r'\s+'), ' ')
-                    .trim();
+            final rawLast = (userInfo.lName ?? '').trim();
+            _lastNameController.text =
+                (rawLast.isEmpty || rawLast == '.') ? '' : rawLast;
             _selectedGender = _normalizeGender(userInfo.gender);
             _phoneController.text = userInfo.phone ?? '';
             _discriptionController.text = userInfo.description ?? '';
@@ -831,18 +832,41 @@ class ProfileScreenState extends State<ProfileScreen> {
                     children: [
                       Center(child: _profilePhotoPicker(profile)),
                       const SizedBox(height: 20),
-                      LabeledTextField(
-                        label:
-                            getTranslated('full_name', context) ?? 'Full Name',
-                        hint: getTranslated('enter_full_name', context) ??
-                            'Enter Full Name',
-                        controller: _fullNameController,
-                        textInputAction: TextInputAction.next,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                              AppConstants.nameInputPattern),
-                          LengthLimitingTextInputFormatter(
-                              AppConstants.nameMaxLength),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: LabeledTextField(
+                              label: getTranslated('first_name', context) ??
+                                  'First Name',
+                              hint: getTranslated('enter_first_name', context) ??
+                                  'Enter first name',
+                              controller: _firstNameController,
+                              textInputAction: TextInputAction.next,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                    AppConstants.nameInputPattern),
+                                LengthLimitingTextInputFormatter(
+                                    AppConstants.nameMaxLength),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: LabeledTextField(
+                              label: getTranslated('last_name', context) ??
+                                  'Last Name',
+                              hint: getTranslated('enter_last_name', context) ??
+                                  'Enter last name',
+                              controller: _lastNameController,
+                              textInputAction: TextInputAction.next,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                    AppConstants.nameInputPattern),
+                                LengthLimitingTextInputFormatter(
+                                    AppConstants.nameMaxLength),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 20),
